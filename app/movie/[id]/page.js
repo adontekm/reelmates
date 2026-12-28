@@ -1,92 +1,74 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
-import { getMovie, getPosterUrl } from '@/lib/tmdb'
-import { supabase } from '@/lib/supabase'
-import ReviewCard from '@/components/ReviewCard'
 import Link from 'next/link'
+import { use, useState } from 'react'
+import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/context/AuthContext'
+import { useData } from '@/lib/useData'
+import { REVIEW, latest, run } from '@/lib/db'
+import { api, inTheaters, length, shortDate } from '@/lib/movies'
+import { Img, Loading, Problem } from '@/components/ui'
+import { useWatchlist, WantButton } from '@/components/theaters'
+import Reviews from '@/components/Reviews'
+import RatePanel from '@/components/RatePanel'
+import PlanForm from '@/components/PlanForm'
+import SendToGroup from '@/components/SendToGroup'
 
-export default function MoviePage() {
-  const { id } = useParams()
-  const [movie, setMovie] = useState(null)
-  const [reviews, setReviews] = useState([])
-  const [loading, setLoading] = useState(true)
+const where = m => ({
+  now: 'In theaters now.',
+  back: `${m.year}. Back in theaters now: ${m.note}.`,
+  soon: m.opens ? `Opens ${shortDate(m.opens)}.` : 'Not out yet.',
+  past: `${m.year}. Not in theaters, but you can still rate it.`,
+})[m.status]
 
-  useEffect(() => {
-    async function load() {
-      const [movieData, { data: reviewData }] = await Promise.all([
-        getMovie(id),
-        supabase
-          .from('reviews')
-          .select(`*, profiles!reviews_author_id_fkey(username, full_name, avatar_url), likes(user_id)`)
-          .eq('tmdb_id', id)
-          .order('created_at', { ascending: false }),
-      ])
+// Set like the credit block at the bottom of a film poster. Every name opens that person's films.
+function Credits({ movie }) {
+  const lines = [['starring', movie.cast], ['music by', movie.music], ['edited by', movie.editor], ['director of photography', movie.camera], ['directed by', movie.director]].filter(l => l[1].length)
+  return <p className="bill">{lines.map(([label, people]) => (
+    <span key={label}><small>{label}</small> {people.map((p, n) => <span key={p.id}>{n > 0 && ' '}<Link href={`/search?person=${p.id}`}>{p.name}</Link></span>)} </span>
+  ))}</p>
+}
 
-      setMovie(movieData)
-      setReviews((reviewData ?? []).map(r => ({ ...r, likes: r.likes.map(l => l.user_id) })))
-      setLoading(false)
-    }
-    load()
-  }, [id])
+export default function MoviePage({ params, searchParams }) {
+  const { id } = use(params)
+  const { group, plan } = use(searchParams)
+  const { user, ready } = useAuth()
+  const film = useData(`film-${id}`, () => api('movie', { id }))
+  const reviews = useData(`reviews-${id}`, async () => latest(await run(supabase.from('reviews').select(REVIEW).eq('tmdb_id', Number(id)).order('created_at', { ascending: false }))))
+  const list = useWatchlist()
+  const [sending, setSending] = useState(false)
+  const [planning, setPlanning] = useState(!!plan)
 
-  if (loading) return <div className="text-center text-gray-500 mt-20">Loading...</div>
-  if (!movie) return <div className="text-center text-gray-500 mt-20">Movie not found.</div>
-
-  const avgRating = reviews.length
-    ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
-    : null
+  if (film.loading || reviews.loading) return <Loading />
+  if (!film.data) return <div className="g"><Problem>{film.error}</Problem></div>
+  const movie = film.data
+  const all = reviews.data ?? []
+  const mine = user && all.find(r => r.author_id === user.id)
 
   return (
-    <div>
-      {/* Movie Header */}
-      <div className="flex gap-5 mb-8">
-        {movie.poster_path && (
-          <img
-            src={getPosterUrl(movie.poster_path)}
-            alt={movie.title}
-            className="w-28 rounded-xl object-cover flex-shrink-0"
-          />
-        )}
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold leading-tight">{movie.title}</h1>
-          <p className="text-gray-400 text-sm mt-1">{movie.release_date?.slice(0, 4)}</p>
-          {movie.genres?.length > 0 && (
-            <div className="flex flex-wrap gap-2 mt-2">
-              {movie.genres.map(g => (
-                <span key={g.id} className="text-xs bg-gray-800 text-gray-300 px-2 py-1 rounded-full">{g.name}</span>
-              ))}
+    <>
+      <Img className="mh" path={movie.backdrop ?? movie.poster} size="w1280" loading="eager" />
+      <div className="g">
+        <div className="mp">
+          <div>
+            <h1 className="ti">{movie.title}</h1>
+            <p className="sub" style={{ marginTop: 14 }}>{where(movie)} {length(movie.runtime)}</p>
+            <p style={{ marginTop: 18, maxWidth: '62ch' }}>{movie.overview}</p>
+            <Credits movie={movie} />
+            <div className="acts" style={{ marginTop: 22 }}>
+              {inTheaters(movie) && <button className="btn" onClick={() => setPlanning(true)}>Plan a night</button>}
+              <WantButton movie={movie} list={list} />
+              {user && ready && <button className="btn s" onClick={() => setSending(true)}>Send to a group</button>}
             </div>
-          )}
-          {movie.overview && (
-            <p className="text-gray-400 text-sm mt-3 leading-relaxed line-clamp-4">{movie.overview}</p>
-          )}
-          {avgRating && (
-            <p className="mt-3 text-yellow-400 font-semibold">★ {avgRating} <span className="text-gray-500 font-normal text-sm">({reviews.length} reviews)</span></p>
-          )}
+          </div>
+          <section className="plan"><RatePanel key={mine?.id ?? user?.id ?? 'none'} movie={movie} mine={mine} onSaved={reviews.reload} /></section>
         </div>
+        <h2>Reviews</h2>
+        <Problem>{reviews.error}</Problem>
+        <Reviews all={all} />
       </div>
-
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-bold">Reviews</h2>
-        <Link
-          href={`/review/new?movie=${id}`}
-          className="bg-white text-black text-sm font-semibold px-4 py-2 rounded-full hover:bg-gray-200"
-        >
-          + Review
-        </Link>
-      </div>
-
-      {reviews.length === 0 ? (
-        <p className="text-gray-500 text-center mt-8">No reviews yet. Be the first!</p>
-      ) : (
-        <div className="space-y-4">
-          {reviews.map(review => (
-            <ReviewCard key={review.id} review={review} />
-          ))}
-        </div>
-      )}
-    </div>
+      {planning && inTheaters(movie) && <PlanForm movie={movie} group={group} onClose={() => setPlanning(false)} />}
+      {sending && <SendToGroup movie={movie} onClose={() => setSending(false)} />}
+    </>
   )
 }

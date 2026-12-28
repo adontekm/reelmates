@@ -4,12 +4,15 @@ import { useState } from 'react'
 import { signIn } from '@/lib/auth'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { takeInvite } from '@/lib/groups'
+import CheckEmail from '@/components/CheckEmail'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [confirm, setConfirm] = useState(false)
   const router = useRouter()
 
   async function handleSubmit(e) {
@@ -17,51 +20,53 @@ export default function LoginPage() {
     setLoading(true)
     setError('')
     try {
-      await signIn(email, password)
-      router.push('/')
+      const { user } = await signIn(email, password)
+      router.push(user.user_metadata?.genres?.length ? takeInvite() ?? '/' : '/welcome')
     } catch (err) {
-      setError(err.message)
+      if (err.code === 'email_not_confirmed') setConfirm(true)
+      else setError(err.message)
     } finally {
       setLoading(false)
     }
   }
 
-  return (
-    <div className="min-h-screen flex items-center justify-center -mt-20">
-      <div className="w-full max-w-sm">
-        <h1 className="text-3xl font-bold text-center mb-2">Welcome back</h1>
-        <p className="text-gray-400 text-center mb-8">Sign in to ReelMates</p>
+  if (confirm) return <CheckEmail email={email} onLogin={() => setConfirm(false)} />
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+  return (
+    <div>
+      <div className="auth">
+        <h1>Welcome back</h1>
+        <p className="sub" style={{ marginTop: 14 }}>Good to see you.</p>
+
+        <form onSubmit={handleSubmit}>
+          <label>Email
           <input
             type="email"
-            placeholder="Email"
             value={email}
             onChange={e => setEmail(e.target.value)}
             required
-            className="w-full bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-gray-600"
-          />
+          /></label>
+          <label>Password
           <input
             type="password"
-            placeholder="Password"
             value={password}
             onChange={e => setPassword(e.target.value)}
             required
-            className="w-full bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-gray-600"
-          />
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          /></label>
+          {error && <p className="err" role="alert">{error}</p>}
           <button
+            className="btn"
             type="submit"
             disabled={loading}
-            className="w-full bg-white text-black font-semibold py-3 rounded-lg hover:bg-gray-200 disabled:opacity-50"
           >
             {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
 
-        <p className="text-center text-gray-400 mt-6 text-sm">
-          Don't have an account?{' '}
-          <Link href="/signup" className="text-white underline">Sign up</Link>
+        <Link className="lnk" href="/reset" style={{ marginTop: 10 }}>Forgot your password?</Link>
+        <p style={{ marginTop: 6 }}>
+          Don’t have an account?{' '}
+          <Link href="/signup" style={{ textDecoration: 'underline' }}>Sign up</Link>
         </p>
       </div>
     </div>

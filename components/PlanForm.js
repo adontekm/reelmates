@@ -1,0 +1,61 @@
+'use client'
+
+import Link from 'next/link'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useAuth } from '@/context/AuthContext'
+import { useData } from '@/lib/useData'
+import { MOST_SEATS, myGroups, planOuting } from '@/lib/db'
+import Showtimes from './Showtimes'
+import TheaterPicker, { savedTheater, theaterText } from './TheaterPicker'
+import { Chips, Dialog, Problem } from './ui'
+
+const local = d => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16)
+const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(19, 0, 0, 0); return local(d) }
+const SIZES = Array.from({ length: MOST_SEATS - 1 }, (_, i) => i + 2)
+
+export default function PlanForm({ movie, group: preset, onClose }) {
+  const { user, ready } = useAuth()
+  const router = useRouter()
+  const groups = useData(user && ready ? `mine-${user.id}` : null, () => myGroups(user))
+  const [theater, setTheater] = useState(savedTheater)
+  const [form, setForm] = useState(() => ({ date: tomorrow(), max: 6, group: preset ?? '' }))
+  const [state, setState] = useState({})
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+  const group = groups.data?.find(g => g.id === form.group)
+
+  async function submit(e) {
+    e.preventDefault()
+    if (!theater) return setState({ error: 'Pick a theater first.' })
+    if (new Date(form.date) < new Date()) return setState({ error: 'Pick a time that hasn’t passed yet.' })
+    setState({ busy: true })
+    try {
+      await planOuting({ user, movie, theater: theaterText(theater), date: form.date, max: form.max, group: form.group || null, ready })
+      router.push(form.group ? `/groups/${form.group}` : '/outings')
+    } catch (err) { setState({ error: err.message }) }
+  }
+
+  return (
+    <Dialog title={`Plan ${movie.title}`} onClose={onClose}>
+      {!user ? <p><Link href="/login" style={{ textDecoration: 'underline' }}>Log in</Link> to plan an outing.</p> : (
+        <form onSubmit={submit}>
+          <p className="fs">Which theater?</p>
+          <TheaterPicker value={theater} onChange={t => { setTheater(t); setState({}) }} />
+          <label htmlFor="date">What time?</label>
+          {theater && <Showtimes key={theater.id} movie={movie} theater={theater} value={form.date} onPick={d => set('date', d)} />}
+          <input id="date" type="datetime-local" required value={form.date} onChange={e => set('date', e.target.value)} />
+          <p className="fs">How many people, counting you?</p>
+          <Chips options={SIZES.map(n => [n, n])} value={form.max} onChange={n => set('max', n)} />
+          <p className="sub hint">Up to {MOST_SEATS}, so you can all sit together.</p>
+          {groups.data?.length > 0 && <>
+            <label htmlFor="group">Who can join?</label>
+            <select id="group" value={form.group} onChange={e => set('group', e.target.value)}><option value="">Anyone on ReelMates</option>{groups.data.map(g => <option key={g.id} value={g.id}>Only {g.name}</option>)}</select>
+          </>}
+          <p className="sub hint">{group ? `This posts in the ${group.name} chat. Only members can see it and join.` : 'This goes on the Outings page. Anyone can join until it’s full.'}</p>
+          <Problem>{state.error}</Problem>
+          <button className="btn" style={{ width: '100%', marginTop: 18 }} disabled={state.busy}>Plan it</button>
+        </form>
+      )}
+    </Dialog>
+  )
+}

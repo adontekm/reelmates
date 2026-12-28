@@ -1,108 +1,65 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
+import { useData } from '@/lib/useData'
+import { REVIEW, latest, run, upcoming } from '@/lib/db'
+import { api } from '@/lib/movies'
+import { genresOf } from '@/lib/taste'
+import { Loading, Poster, Problem } from '@/components/ui'
+import { BackStrip, SoonStrip } from '@/components/theaters'
+import { OutingRows, OutingTile } from '@/components/outings'
+import HowWasIt from '@/components/HowWasIt'
 import ReviewCard from '@/components/ReviewCard'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+
+async function feed(user) {
+  const follows = await run(supabase.from('follows').select('following_id').eq('follower_id', user.id))
+  const ids = [user.id, ...follows.map(f => f.following_id)]
+  return latest(await run(supabase.from('reviews').select(REVIEW).in('author_id', ids).order('created_at', { ascending: false }).limit(50)))
+}
 
 export default function HomePage() {
   const { user, loading } = useAuth()
-  const [reviews, setReviews] = useState([])
-  const [fetching, setFetching] = useState(true)
+  const films = useData('theaters', () => api('theaters'))
+  const reviews = useData(user ? `feed-${user.id}` : null, () => feed(user))
+  const outings = useData(user ? `out-${user.id}` : null, () => upcoming(6))
 
-  useEffect(() => {
-    if (loading) return
-    if (!user) { setFetching(false); return }
-    fetchFeed()
-  }, [user, loading])
-
-  async function fetchFeed() {
-    const { data: followData } = await supabase
-      .from('follows')
-      .select('following_id')
-      .eq('follower_id', user.id)
-
-    const followingIds = followData?.map(f => f.following_id) ?? []
-    const ids = [...followingIds, user.id]
-
-    const { data, error } = await supabase
-      .from('reviews')
-      .select(`*, profiles!reviews_author_id_fkey(username, full_name, avatar_url), likes(user_id)`)
-      .in('author_id', ids)
-      .order('created_at', { ascending: false })
-      .limit(50)
-
-const formatted = (data ?? []).map(r => ({
-      ...r,
-      likes: r.likes.map(l => l.user_id),
-    }))
-
-    setReviews(formatted)
-    setFetching(false)
-  }
-
-  if (loading || fetching) {
-    return <div className="text-center text-gray-500 mt-20">Loading...</div>
-  }
-
-  if (!user) {
-    return (
-      <div className="text-center mt-20">
-        <p className="text-sm uppercase tracking-widest mb-3" style={{ color: '#f5c518', fontFamily: 'Georgia, serif' }}>Now Playing</p>
-        <h1 className="text-4xl font-black uppercase tracking-widest mb-4 marquee-text" style={{ color: '#f5c518', fontFamily: 'Georgia, serif' }}>
-          ReelMates
-        </h1>
-        <div className="mx-auto mb-6" style={{ width: '60px', height: '2px', background: '#f5c518', boxShadow: '0 0 8px #f5c518' }} />
-        <p className="mb-8 text-lg" style={{ color: '#c9a96e', fontFamily: 'Georgia, serif' }}>
-          Share reviews. Find your crew. Hit the movies.
-        </p>
-        <div className="flex gap-4 justify-center">
-          <Link href="/signup"
-            className="font-black uppercase tracking-wider px-6 py-3 rounded"
-            style={{ background: '#f5c518', color: '#0a0608', fontFamily: 'Georgia, serif' }}
-          >
-            Get Started
-          </Link>
-          <Link href="/login"
-            className="font-bold uppercase tracking-wider px-6 py-3 rounded"
-            style={{ border: '1px solid #f5c518', color: '#f5c518', fontFamily: 'Georgia, serif' }}
-          >
-            Sign In
-          </Link>
-        </div>
-      </div>
-    )
-  }
+  if (loading || (films.loading && !films.data)) return <Loading />
+  const { now = [], back = [], soon = [] } = films.data ?? {}
+  const said = (reviews.data ?? []).filter(r => r.content)
+  const plans = outings.data ?? []
+  const wall = [
+    ...now.slice(0, 3).map((m, i) => <Poster key={m.id} movie={m} big={i === 0}>{i === 0 && m.title}</Poster>),
+    plans[0] && <OutingTile key="p0" outing={plans[0]} onChange={outings.reload} red />,
+    said[0] && <ReviewCard key={said[0].id} review={said[0]} />,
+    ...now.slice(3, 7).map(m => <Poster key={m.id} movie={m} />),
+    <Link key="night" className="nt" href="/night"><span>Can’t pick?</span><b>Movie night</b><span>Give it a mood and it picks one for you.</span></Link>,
+    said[1] && <ReviewCard key={said[1].id} review={said[1]} blue />,
+    ...now.slice(7, 20).map(m => <Poster key={m.id} movie={m} />),
+  ]
 
   return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-black uppercase tracking-widest" style={{ color: '#f5c518', fontFamily: 'Georgia, serif' }}>
-          — Now Showing —
-        </h2>
-        <Link
-          href="/review/new"
-          className="text-sm font-black uppercase tracking-wider px-4 py-2 rounded"
-          style={{ background: '#f5c518', color: '#0a0608', fontFamily: 'Georgia, serif' }}
-        >
-          + Review
-        </Link>
+    <>
+      <HowWasIt />
+      <div className="hd g">
+        <h1>In theaters now</h1>
+        {user ? !genresOf(user).length && <Link className="lnk" href="/welcome">Pick your genres to make this yours</Link>
+          : <div className="acts"><Link className="btn" href="/signup">Create an account</Link><Link className="btn s" href="/login">Log in</Link></div>}
       </div>
-
-      {reviews.length === 0 ? (
-        <div className="text-center mt-16" style={{ color: '#5a3e2b' }}>
-          <p className="mb-2">Your feed is empty.</p>
-          <p className="text-sm">Follow people or <Link href="/review/new" style={{ color: '#f5c518' }} className="underline">write your first review</Link>.</p>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {reviews.map(review => (
-            <ReviewCard key={review.id} review={review} />
-          ))}
-        </div>
-      )}
-    </div>
+      <div className="g"><Problem>{films.error}</Problem></div>
+      <div className="wall">{wall}</div>
+      <div className="g">
+        {user && <>
+          <h2>Coming up</h2>
+          <Problem>{outings.error}</Problem>
+          {outings.data && <OutingRows outings={plans} onChange={outings.reload} />}
+        </>}
+        <BackStrip movies={back} />
+        {said.length > 0 && <><h2>From you and people you follow</h2><div className="qs">{said.slice(0, 9).map(r => <ReviewCard key={r.id} review={r} />)}</div></>}
+        <Problem>{reviews.error}</Problem>
+        <SoonStrip movies={soon} />
+      </div>
+    </>
   )
 }

@@ -1,92 +1,54 @@
 'use client'
 
-import { useState } from 'react'
-import { signUp } from '@/lib/auth'
-import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { signUp, usernameProblem } from '@/lib/auth'
+import CheckEmail from '@/components/CheckEmail'
+import { Problem } from '@/components/ui'
 
 export default function SignupPage() {
-  const [form, setForm] = useState({ email: '', password: '', username: '', fullName: '' })
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [form, setForm] = useState({ username: '', email: '', password: '' })
+  const [checked, setChecked] = useState({})
+  const [state, setState] = useState({})
   const router = useRouter()
+  const field = key => ({ id: key, required: true, value: form[key], onChange: e => setForm(f => ({ ...f, [key]: e.target.value })) })
+  const name = form.username.trim()
 
-  function handleChange(e) {
-    setForm(prev => ({ ...prev, [e.target.name]: e.target.value }))
-  }
+  // Says whether the username is free a moment after you stop typing.
+  useEffect(() => {
+    if (!name) return
+    let live = true
+    const timer = setTimeout(() => usernameProblem(name).then(problem => live && setChecked({ name, problem }), () => {}), 350)
+    return () => { live = false; clearTimeout(timer) }
+  }, [name])
+  const known = name && checked.name === name
 
-  async function handleSubmit(e) {
+  async function submit(e) {
     e.preventDefault()
-    setLoading(true)
-    setError('')
+    setState({ busy: true })
     try {
-      await signUp(form.email, form.password, form.username, form.fullName)
-      router.push('/')
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
-    }
+      if (await signUp(form.email.trim(), form.password, name)) setState({ sent: true })
+      else router.push('/welcome')
+    } catch (err) { setState({ error: err.message }) }
   }
-
+  if (state.sent) return <CheckEmail email={form.email.trim()} />
   return (
-    <div className="min-h-screen flex items-center justify-center -mt-20">
-      <div className="w-full max-w-sm">
-        <h1 className="text-3xl font-bold text-center mb-2">Join ReelMates</h1>
-        <p className="text-gray-400 text-center mb-8">Track, review, and share movies</p>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
-            type="text"
-            name="fullName"
-            placeholder="Full name"
-            value={form.fullName}
-            onChange={handleChange}
-            required
-            className="w-full bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-gray-600"
-          />
-          <input
-            type="text"
-            name="username"
-            placeholder="Username"
-            value={form.username}
-            onChange={handleChange}
-            required
-            className="w-full bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-gray-600"
-          />
-          <input
-            type="email"
-            name="email"
-            placeholder="Email"
-            value={form.email}
-            onChange={handleChange}
-            required
-            className="w-full bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-gray-600"
-          />
-          <input
-            type="password"
-            name="password"
-            placeholder="Password"
-            value={form.password}
-            onChange={handleChange}
-            required
-            className="w-full bg-gray-900 border border-gray-800 rounded-lg px-4 py-3 text-white placeholder-gray-500 focus:outline-none focus:border-gray-600"
-          />
-          {error && <p className="text-red-400 text-sm">{error}</p>}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-white text-black font-semibold py-3 rounded-lg hover:bg-gray-200 disabled:opacity-50"
-          >
-            {loading ? 'Creating account...' : 'Create account'}
-          </button>
-        </form>
-
-        <p className="text-center text-gray-400 mt-6 text-sm">
-          Already have an account?{' '}
-          <Link href="/login" className="text-white underline">Sign in</Link>
-        </p>
-      </div>
+    <div className="auth">
+      <h1>Join ReelMates</h1>
+      <p className="sub" style={{ marginTop: 14 }}>Rate films, plan nights out and find your movie people.</p>
+      <form onSubmit={submit}>
+        <label htmlFor="username">Username</label>
+        <input maxLength={24} autoCapitalize="none" autoComplete="username" spellCheck={false} aria-describedby="free" {...field('username')} />
+        <p id="free" className={`free ${known && checked.problem ? 'no' : ''}`} role="status">{known ? checked.problem ?? `${name} is yours if you want it.` : ''}</p>
+        <label htmlFor="email">Email</label>
+        <input type="email" autoComplete="email" {...field('email')} />
+        <label htmlFor="password">Password, at least 8 characters</label>
+        <input type="password" minLength={8} autoComplete="new-password" {...field('password')} />
+        <Problem>{state.error}</Problem>
+        <button className="btn" disabled={state.busy}>Create account</button>
+      </form>
+      <p style={{ marginTop: 20 }}>Already have an account? <Link href="/login" style={{ textDecoration: 'underline' }}>Log in</Link></p>
     </div>
   )
 }

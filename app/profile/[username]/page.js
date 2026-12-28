@@ -1,120 +1,127 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
+import Link from 'next/link'
+import { use, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
+import { leave } from '@/lib/auth'
+import { useData } from '@/lib/useData'
+import { REVIEW, latest, run } from '@/lib/db'
+import { POINTS, genresOf, rankOf } from '@/lib/taste'
+import { fromRow } from '@/lib/movies'
+import { Avatar, Chips, Loading, MoviePicker, Poster, Problem, Stars, Strip, Tile } from '@/components/ui'
+import { useWatchlist } from '@/components/theaters'
 import ReviewCard from '@/components/ReviewCard'
 
-export default function ProfilePage() {
-  const { username } = useParams()
-  const { user } = useAuth()
-  const [profile, setProfile] = useState(null)
-  const [reviews, setReviews] = useState([])
-  const [followerCount, setFollowerCount] = useState(0)
-  const [followingCount, setFollowingCount] = useState(0)
-  const [isFollowing, setIsFollowing] = useState(false)
-  const [loading, setLoading] = useState(true)
+async function load(username, me) {
+  const profile = await run(supabase.from('profiles').select('*').eq('username', username).maybeSingle())
+  if (!profile) return null
+  const count = (table, column) => supabase.from(table).select('*', { count: 'exact', head: true }).eq(column, profile.id).then(r => r.count ?? 0)
+  const [reviews, followers, following, follow] = await Promise.all([
+    run(supabase.from('reviews').select(REVIEW).eq('author_id', profile.id).order('created_at', { ascending: false })),
+    count('follows', 'following_id'), count('follows', 'follower_id'),
+    me ? run(supabase.from('follows').select('follower_id').eq('follower_id', me).eq('following_id', profile.id)) : [],
+  ])
+  return { profile, reviews: latest(reviews), followers, following, isFollowing: follow.length > 0 }
+}
 
-  const isOwnProfile = user && profile && user.id === profile.id
+function Favorites({ profile, own, start, onSaved }) {
+  const { user, ready, refreshProfile } = useAuth()
+  const [slot, setSlot] = useState(null)
+  const [error, setError] = useState('')
+  const films = profile.favorites ?? []
+  if (!films.length && !(own && ready)) return null
 
-  useEffect(() => {
-    fetchProfile()
-  }, [username])
-
-  async function fetchProfile() {
-    const { data: profileData } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('username', username)
-      .single()
-
-    if (!profileData) { setLoading(false); return }
-    setProfile(profileData)
-
-    const [{ data: reviewData }, { count: followers }, { count: following }, { data: followCheck }] = await Promise.all([
-      supabase
-        .from('reviews')
-        .select(`*, profiles!reviews_author_id_fkey(username, full_name, avatar_url), likes(user_id)`)
-        .eq('author_id', profileData.id)
-        .order('created_at', { ascending: false }),
-      supabase.from('follows').select('*', { count: 'exact', head: true }).eq('following_id', profileData.id),
-      supabase.from('follows').select('*', { count: 'exact', head: true }).eq('follower_id', profileData.id),
-      user ? supabase.from('follows').select('*').eq('follower_id', user.id).eq('following_id', profileData.id).single() : { data: null },
-    ])
-
-    const formatted = (reviewData ?? []).map(r => ({
-      ...r,
-      likes: r.likes.map(l => l.user_id),
-    }))
-
-    setReviews(formatted)
-    setFollowerCount(followers ?? 0)
-    setFollowingCount(following ?? 0)
-    setIsFollowing(!!followCheck)
-    setLoading(false)
+  async function save(next) {
+    setSlot(null)
+    try {
+      setError('')
+      const rows = await run(supabase.from('profiles').update({ favorites: next }).eq('id', user.id).select('id'))
+      if (!rows.length) throw new Error('Your favorites could not be saved.')
+      onSaved(); refreshProfile()
+    } catch (e) { setError(e.message) }
   }
-
-  async function toggleFollow() {
-    if (!user || !profile) return
-    if (isFollowing) {
-      await supabase.from('follows').delete().eq('follower_id', user.id).eq('following_id', profile.id)
-      setFollowerCount(c => c - 1)
-    } else {
-      await supabase.from('follows').insert({ follower_id: user.id, following_id: profile.id })
-      setFollowerCount(c => c + 1)
-    }
-    setIsFollowing(!isFollowing)
+  function pick({ id, title, poster }) {
+    const next = films.filter((f, i) => f.id !== id && i !== slot)
+    next.splice(Math.min(slot, next.length), 0, { id, title, poster })
+    save(next.slice(0, 4))
   }
-
-  if (loading) return <div className="text-center text-gray-500 mt-20">Loading...</div>
-  if (!profile) return <div className="text-center text-gray-500 mt-20">User not found.</div>
 
   return (
-    <div>
-      {/* Profile Header */}
-      <div className="mb-8">
-        <div className="flex items-start justify-between mb-4">
-          <div className="w-16 h-16 rounded-full bg-gray-700 flex items-center justify-center text-2xl font-bold">
-            {profile.full_name?.[0] ?? profile.username?.[0] ?? '?'}
-          </div>
-          {!isOwnProfile && user && (
-            <button
-              onClick={toggleFollow}
-              className={`px-5 py-2 rounded-full text-sm font-semibold ${
-                isFollowing
-                  ? 'border border-gray-600 text-gray-300 hover:border-red-500 hover:text-red-400'
-                  : 'bg-white text-black hover:bg-gray-200'
-              }`}
-            >
-              {isFollowing ? 'Following' : 'Follow'}
-            </button>
-          )}
-        </div>
-
-        <h1 className="text-xl font-bold">{profile.full_name || profile.username}</h1>
-        <p className="text-gray-400 text-sm">@{profile.username}</p>
-        {profile.bio && <p className="text-gray-300 mt-2 text-sm">{profile.bio}</p>}
-        {profile.location && <p className="text-gray-500 text-sm mt-1">📍 {profile.location}</p>}
-
-        <div className="flex gap-6 mt-4 text-sm">
-          <div><span className="font-bold text-white">{reviews.length}</span> <span className="text-gray-400">reviews</span></div>
-          <div><span className="font-bold text-white">{followerCount}</span> <span className="text-gray-400">followers</span></div>
-          <div><span className="font-bold text-white">{followingCount}</span> <span className="text-gray-400">following</span></div>
-        </div>
+    <>
+      <h2 style={{ marginTop: 10 }}>Four favorites</h2>
+      <Problem>{error}</Problem>
+      <div className="f4">
+        {[0, 1, 2, 3].map(i => films[i]
+          ? <div key={i}><Poster movie={films[i]} />{own && <button className="fl" style={{ minHeight: 44, fontSize: 15 }} aria-label={`Change ${films[i].title}`} onClick={() => setSlot(i)}>Change</button>}</div>
+          : own && <button key={i} className="fslot" onClick={() => setSlot(i)}>Add a favorite</button>)}
       </div>
+      {slot !== null && <MoviePicker title="Pick a favorite" start={start} onPick={pick} onClose={() => setSlot(null)} />}
+    </>
+  )
+}
 
-      {/* Reviews */}
-      <h2 className="text-lg font-bold mb-4">Reviews</h2>
-      {reviews.length === 0 ? (
-        <p className="text-gray-500 text-center mt-8">No reviews yet.</p>
-      ) : (
-        <div className="space-y-4">
-          {reviews.map(review => (
-            <ReviewCard key={review.id} review={review} />
-          ))}
+function Rank({ points, own }) {
+  const rank = rankOf(points)
+  const from = rank.next ? points / (points + rank.next.in) : 1
+  return (
+    <Link href="/leaderboard" className="rank">
+      <span><b>{rank.name}</b> {points} points</span>
+      <i><i style={{ width: `${Math.round(from * 100)}%` }} /></i>
+      {own && rank.next && <small>{rank.next.in} more to {rank.next.name}</small>}
+    </Link>
+  )
+}
+
+export default function ProfilePage({ params }) {
+  const username = decodeURIComponent(use(params).username)
+  const { user, ready } = useAuth()
+  const page = useData(`${username}-${user?.id ?? ''}`, () => load(username, user?.id))
+  const person = page.data?.profile
+  const own = !!user && user.id === person?.id
+  const list = useWatchlist()
+  const points = useData(person && ready ? `points-${person.id}` : null, () => run(supabase.from('quiz_answers').select('key').eq('user_id', person.id).eq('correct', true)))
+  const [tab, setTab] = useState('rated')
+  const [error, setError] = useState('')
+
+  if (page.loading) return <Loading />
+  if (!person) return <div className="g load">{page.error ?? 'No one here has that username.'}</div>
+  const { reviews, followers, following, isFollowing } = page.data
+  const said = reviews.filter(r => r.content)
+
+  async function toggleFollow() {
+    const t = supabase.from('follows')
+    try { setError(''); await run(isFollowing ? t.delete().eq('follower_id', user.id).eq('following_id', person.id) : t.insert({ follower_id: user.id, following_id: person.id })); page.reload() } catch (e) { setError(e.message) }
+  }
+
+  return (
+    <>
+      <div className="pf g">
+        <Avatar person={person} />
+        <div>
+          <h1 className="ti">{person.full_name || person.username}</h1>
+          <p className="sub">@{person.username}{person.location && `, ${person.location}`}</p>
+          {person.bio && <p style={{ marginTop: 8 }}>{person.bio}</p>}
+          <div className="nums">
+            <span><b>{reviews.length}</b> rated</span><span><b>{followers}</b> {followers === 1 ? 'follower' : 'followers'}</span><span><b>{following}</b> following</span>
+          </div>
+          {points.data && <Rank points={points.data.length * POINTS} own={own} />}
+          {own && <p style={{ marginTop: 10 }}>{genresOf(user).join(', ')} <Link className="lnk" href="/welcome">{genresOf(user).length ? 'Change genres' : 'Pick your genres'}</Link></p>}
         </div>
-      )}
-    </div>
+        {own ? <div className="acts"><Link className="btn s" href="/settings">Edit profile</Link><button className="btn s" onClick={leave}>Sign out</button></div>
+          : user && <button className={`btn ${isFollowing ? 's' : ''}`} onClick={toggleFollow}>{isFollowing ? 'Following' : 'Follow'}</button>}
+      </div>
+      <div className="g">
+        <Problem>{error}</Problem>
+        <Favorites profile={person} own={own} start={reviews.map(fromRow)} onSaved={page.reload} />
+        <div style={{ margin: 'clamp(40px,5vw,72px) 0 18px' }}>
+          {own && ready ? <Chips options={[['rated', 'Rated'], ['want', 'Want to see']]} value={tab} onChange={setTab} /> : <h2 style={{ margin: 0 }}>Rated</h2>}
+        </div>
+        {tab === 'want' && own
+          ? <><Problem>{list.error}</Problem><Strip>{(list.data ?? []).map(w => <Tile key={w.tmdb_id} movie={fromRow(w)} />)}</Strip>{list.data?.length === 0 && <p className="sub">Tap Want to see on a movie and it lands here.</p>}</>
+          : <><Strip>{reviews.map(r => <Tile key={r.id} movie={fromRow(r)} sub={<><Stars n={r.rating} />{r.seen_format && ` ${r.seen_format}`}{r.rewatch && ', rewatch'}</>} />)}</Strip>{!reviews.length && <p className="sub">Nothing rated yet.</p>}</>}
+        {said.length > 0 && <><h2>Reviews</h2><div className="qs">{said.map(r => <ReviewCard key={r.id} review={r} />)}</div></>}
+      </div>
+    </>
   )
 }

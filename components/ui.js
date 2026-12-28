@@ -1,0 +1,92 @@
+'use client'
+
+import Link from 'next/link'
+import { useEffect, useRef, useState } from 'react'
+import { api, image } from '@/lib/movies'
+
+// TMDB already serves every size we need, so next/image would only add a second resize.
+export function Img({ path, size, alt = '', ...rest }) {
+  if (!path) return null
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={image(path, size)} alt={alt} loading="lazy" {...rest} />
+}
+
+export function Poster({ movie, big, onPick, on, children }) {
+  const inside = <>
+    {movie.poster ? <Img path={movie.poster} size={big ? 'w780' : 'w500'} /> : <span className="none">{movie.title}</span>}
+    {children && <span className="cap">{children}</span>}
+  </>
+  const props = { className: `po ${big ? 'big' : ''}`, 'aria-label': movie.title }
+  return onPick
+    ? <button type="button" {...props} aria-pressed={on} data-on={on} onClick={() => onPick(movie)}>{inside}</button>
+    : <Link {...props} href={`/movie/${movie.id}`}>{inside}</Link>
+}
+
+export const Stars = ({ n }) => (
+  <span className="st" role="img" aria-label={`${n} out of 5 stars`}>{'★'.repeat(n)}<i>{'★'.repeat(5 - n)}</i></span>
+)
+
+const COLORS = ['#ffb199', '#a5d8ff', '#f5d76e', '#b4e3b0', '#e0c3f5', '#ffc2dd']
+export function Avatar({ person }) {
+  const name = person?.full_name || person?.username || '?'
+  const color = COLORS[[...(person?.username ?? '')].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORS.length]
+  return <span className="av" title={name} style={{ background: color }}>{name[0].toUpperCase()}</span>
+}
+export const Avatars = ({ people }) => <span className="avs">{people.slice(0, 5).map((p, i) => <Avatar key={p?.username ?? i} person={p} />)}</span>
+
+export function Spoiler({ children }) {
+  const [open, setOpen] = useState(false)
+  if (open) return children
+  return <button type="button" className="spo" onClick={() => setOpen(true)} aria-label="Spoiler. Tap to show"><span aria-hidden="true">{children}</span></button>
+}
+
+export const Strip = ({ children }) => <div className="strip">{children}</div>
+export const Tile = ({ movie, sub, children }) => <div><Poster movie={movie} /><h3>{movie.title}</h3>{sub && <p className="sub">{sub}</p>}{children}</div>
+export const Problem = ({ children }) => children ? <p className="err" role="alert">{children}</p> : null
+export const Loading = () => <p className="load g" role="status">Loading</p>
+
+export function Chips({ options, value, onChange }) {
+  const on = v => (Array.isArray(value) ? value.includes(v) : value === v)
+  return <div className="cs">{options.map(([v, label]) => <button type="button" key={v} aria-pressed={on(v)} onClick={() => onChange(v)}>{label}</button>)}</div>
+}
+
+export function Dialog({ title, onClose, children }) {
+  const ref = useRef(null)
+  useEffect(() => { const d = ref.current; if (!d.open) d.showModal() }, [])
+  return (
+    <dialog ref={ref} aria-label={title} onClose={onClose} onClick={e => e.target === ref.current && ref.current.close()}>
+      <button className="x" type="button" aria-label="Close" onClick={() => ref.current.close()}>×</button>
+      <div className="dt"><h2 style={{ paddingRight: 50 }}>{title}</h2>{children}</div>
+    </dialog>
+  )
+}
+
+// Runs a search a moment after typing stops, and ignores answers that arrive late.
+export function useSearch(text) {
+  const [state, setState] = useState({ q: '' })
+  const q = text.trim()
+  useEffect(() => {
+    if (q.length < 2) return
+    let live = true
+    const timer = setTimeout(() => api('search', { q }).then(
+      r => live && setState({ q, ...r }),
+      e => live && setState({ q, films: [], people: [], error: e.message })
+    ), 250)
+    return () => { live = false; clearTimeout(timer) }
+  }, [q])
+  return q.length < 2 ? { films: null, people: [], lead: null } : { films: state.films ?? null, people: state.people ?? [], lead: state.lead ?? null, error: state.error, searching: state.q !== q }
+}
+
+export function MoviePicker({ title, start = [], onPick, onClose }) {
+  const [text, setText] = useState('')
+  const { films, error } = useSearch(text)
+  const list = films ?? start
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <input className="sr" style={{ fontSize: 28 }} type="search" autoFocus aria-label="Find a movie" placeholder="Find a movie" value={text} onChange={e => setText(e.target.value)} />
+      <Problem>{error}</Problem>
+      <div className="pick">{list.slice(0, 12).map(m => <Poster key={m.id} movie={m} onPick={onPick} />)}</div>
+      {films?.length === 0 && !error && <p className="sub">No match.</p>}
+    </Dialog>
+  )
+}
