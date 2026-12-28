@@ -47,6 +47,7 @@ Update this file whenever a big decision is made (product, stack, schema, scope,
 - 2026-12-27: Email links open `/confirm`, which works on any device. The ReelMates email designs are in `supabase/email_templates/` and must be pasted into Supabase. Until then Supabase's own email and link are used.
 - 2026-12-27: Supabase's built-in email is for testing only: 2 emails an hour, only to people on the project's Supabase team, and newer free projects can't change the design. Before other people sign up, connect a real sender (Resend suggested: free for 3,000 a month, needs a domain we own).
 - 2026-12-27: If a browser is signed in to a deleted account, the app signs it out.
+- 2026-12-27: Launch only when the site feels like a nearly finished product, then improve it with updates. Refine and test locally first. The redesign is saved on GitHub in the `redesign/poster-wall` branch; `main` is still the original version.
 
 ## Checked so far (2026-12-23)
 
