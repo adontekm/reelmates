@@ -36,7 +36,7 @@ export const NowStrip = ({ movies }) => <Strip>{movies.map(m => <Tile key={m.id}
 
 export function BackStrip({ movies }) {
   if (!movies.length) return null
-  return <><h2>Back in theaters</h2><p className="sub">Another chance to see them on a big screen.</p>
+  return <><h2>Back on the big screen</h2>
     <Strip>{movies.map(m => <Tile key={m.id} movie={m} sub={`${m.director[0]?.name ?? ''} ${m.year}. ${m.note}`}><Plan movie={m} /></Tile>)}</Strip></>
 }
 

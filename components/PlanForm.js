@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { useData } from '@/lib/useData'
-import { MOST_SEATS, myGroups, planOuting } from '@/lib/db'
+import { MOST_SEATS, chatOf, myGroups, planOuting } from '@/lib/db'
 import Showtimes from './Showtimes'
 import TheaterPicker, { savedTheater, theaterText } from './TheaterPicker'
 import { Chips, Dialog, Problem } from './ui'
@@ -15,14 +15,16 @@ const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.set
 const SIZES = Array.from({ length: MOST_SEATS - 1 }, (_, i) => i + 2)
 
 export default function PlanForm({ movie, group: preset, onClose }) {
-  const { user, ready } = useAuth()
+  const { user, profile, ready } = useAuth()
   const router = useRouter()
   const groups = useData(user && ready ? `mine-${user.id}` : null, () => myGroups(user))
   const [theater, setTheater] = useState(savedTheater)
-  const [form, setForm] = useState(() => ({ date: tomorrow(), max: 6, group: preset ?? '' }))
+  const [form, setForm] = useState(() => ({ date: tomorrow(), max: 6, who: preset ?? 'city' }))
   const [state, setState] = useState({})
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
-  const group = groups.data?.find(g => g.id === form.group)
+  const group = groups.data?.find(g => g.id === form.who)
+  // Their own city first, so a theater out in the suburbs still counts as the city.
+  const city = profile?.location?.split(',')[0].trim() || theater?.city
 
   async function submit(e) {
     e.preventDefault()
@@ -30,8 +32,8 @@ export default function PlanForm({ movie, group: preset, onClose }) {
     if (new Date(form.date) < new Date()) return setState({ error: 'Pick a time that hasn’t passed yet.' })
     setState({ busy: true })
     try {
-      await planOuting({ user, movie, theater: theaterText(theater), date: form.date, max: form.max, group: form.group || null, ready })
-      router.push(form.group ? `/groups/${form.group}` : '/outings')
+      const outing = await planOuting({ user, movie, theater: theaterText(theater), city, date: form.date, max: form.max, group: ['city', 'friends'].includes(form.who) ? null : form.who, friends: form.who === 'friends', ready })
+      router.push(await chatOf(outing))
     } catch (err) { setState({ error: err.message }) }
   }
 
@@ -47,11 +49,9 @@ export default function PlanForm({ movie, group: preset, onClose }) {
           <p className="fs">How many people, counting you?</p>
           <Chips options={SIZES.map(n => [n, n])} value={form.max} onChange={n => set('max', n)} />
           <p className="sub hint">Up to {MOST_SEATS}, so you can all sit together.</p>
-          {groups.data?.length > 0 && <>
-            <label htmlFor="group">Who can join?</label>
-            <select id="group" value={form.group} onChange={e => set('group', e.target.value)}><option value="">Anyone on ReelMates</option>{groups.data.map(g => <option key={g.id} value={g.id}>Only {g.name}</option>)}</select>
-          </>}
-          <p className="sub hint">{group ? `This posts in the ${group.name} chat. Only members can see it and join.` : 'This goes on the Outings page. Anyone can join until it’s full.'}</p>
+          <p className="fs">Who can see it and join?</p>
+          <Chips options={[['city', city ? `Anyone in ${city}` : 'Anyone nearby'], ['friends', 'Friends only'], ...(groups.data ?? []).map(g => [g.id, g.name])]} value={form.who} onChange={v => set('who', v)} />
+          <p className="sub hint">{group ? `This posts in the ${group.name} chat. Only members can see it.` : form.who === 'friends' ? 'Only people who follow you and you follow back. Everyone who joins gets a chat together.' : 'This goes on the Outings page until it’s full. Everyone who joins gets a chat together.'}</p>
           <Problem>{state.error}</Problem>
           <button className="btn" style={{ width: '100%', marginTop: 18 }} disabled={state.busy}>Plan it</button>
         </form>

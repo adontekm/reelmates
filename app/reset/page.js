@@ -1,9 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { forgotPassword, setPassword } from '@/lib/auth'
+import { resetLink } from '@/lib/supabase'
 import { Loading, Problem } from '@/components/ui'
 
 // Forgot your password: ask for the email, then come back here from the link in it to choose a new one.
@@ -12,8 +13,10 @@ export default function ResetPage() {
   const router = useRouter()
   const [value, setValue] = useState('')
   const [state, setState] = useState({})
-  if (loading) return <Loading />
-  const choosing = user && recovering
+  const [link, setLink] = useState()
+  useEffect(() => { resetLink.then(setLink) }, [])
+  if (loading || link === undefined) return <Loading />
+  const choosing = user && (recovering || link === 'ok')
 
   async function submit(e) {
     e.preventDefault()
@@ -28,6 +31,7 @@ export default function ResetPage() {
   return (
     <div className="auth">
       <h1>{choosing ? 'Choose a new password' : 'Reset your password'}</h1>
+      {link === 'bad' && !choosing && <p style={{ marginTop: 14 }}>That link didn’t work. Each one works once, for a short time, and only in the browser you asked from. Get a new one here.</p>}
       <form onSubmit={submit}>
         {choosing
           ? <><label htmlFor="np">New password</label><input key="np" id="np" type="password" required minLength={8} autoComplete="new-password" value={value} onChange={e => setValue(e.target.value)} /></>

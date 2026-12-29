@@ -6,12 +6,16 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { changeEmail, checkPassword, deleteAccount, enterCode, setPassword, startTwoStep, stopTwoStep, twoStep } from '@/lib/auth'
 import { useData } from '@/lib/useData'
+import { run } from '@/lib/db'
+import { supabase } from '@/lib/supabase'
+import Favorites from '@/components/Favorites'
+import GenreForm from '@/components/GenreForm'
 import ProfileForm from '@/components/ProfileForm'
 import { CodeField } from '@/components/TwoStep'
 import { Loading, Problem } from '@/components/ui'
 
-const Row = ({ title, value, children }) => (
-  <details name="settings"><summary><b>{title}</b><span>{value}</span></summary><div>{children}</div></details>
+const Row = ({ title, value, children, open }) => (
+  <details name="settings" open={open}><summary><b>{title}</b><span>{value}</span></summary><div>{children}</div></details>
 )
 
 // A small form that runs `save`, then shows what happened.
@@ -58,6 +62,24 @@ function TwoStepSetup({ user, factor, reload }) {
   )
 }
 
+// Saves as soon as it's switched.
+function Privacy({ user, profile, refreshProfile }) {
+  const [state, setState] = useState({})
+  async function flip(e) {
+    const on = e.target.checked
+    setState({ busy: true })
+    try { await run(supabase.from('profiles').update({ is_private: on }).eq('id', user.id).select('id').single()); await refreshProfile(); setState({}) } catch (err) { setState({ error: err.message }) }
+  }
+  return (
+    <>
+      <label className="swi"><span><b>Private page</b></span><input type="checkbox" role="switch" checked={!!profile.is_private} disabled={state.busy} onChange={flip} /></label>
+      <p className="sub">{profile.is_private ? 'People have to ask before they can follow you. Only your followers see your tickets, reviews and notes.' : 'Anyone can follow you and see your tickets and reviews.'} Your pass and four favorites always show.</p>
+      <p className="sub" style={{ marginTop: 10 }}>Either way, only friends can open your followers and following. You’re friends when you follow each other.</p>
+      <Problem>{state.error}</Problem>
+    </>
+  )
+}
+
 export default function SettingsPage() {
   const { user, profile, loading, refreshProfile } = useAuth()
   const router = useRouter()
@@ -68,10 +90,12 @@ export default function SettingsPage() {
   return (
     <div className="auth set">
       <h1>Settings</h1>
-      <Row title="Profile" value={profile.username}>
-        <ProfileForm name={profile.full_name} username={profile.username} bio={profile.bio ?? ''} onSaved={async username => { await refreshProfile(); router.push(`/profile/${username}`) }} />
+      <Row title="Profile" value={profile.username} open>
+        <ProfileForm profile={profile} onSaved={async username => { await refreshProfile(); router.push(`/profile/${username}`) }} />
       </Row>
-      <Link className="row-l" href="/welcome"><b>Genres and favorites</b></Link>
+      <Row title="Genres" value={profile.genres?.join(', ')}><GenreForm /></Row>
+      <Row title="Four favorites" value={`${profile.favorites?.length ?? 0} of 4`}><Favorites profile={profile} own /></Row>
+      <Row title="Privacy" value={profile.is_private ? 'Private' : 'Open'}><Privacy user={user} profile={profile} refreshProfile={refreshProfile} /></Row>
       <Row title="Email" value={user.email}>
         <Form button="Change email" save={async f => { await checkPassword(user.email, f.password); await changeEmail(f.email); return `Check ${f.email} and ${user.email}, and tap the link in each. Your email changes after that.` }}>
           <label>New email<input name="email" type="email" required autoComplete="email" /></label><Password />
@@ -86,7 +110,7 @@ export default function SettingsPage() {
         {step.error ? <Problem>{step.error}</Problem> : !step.loading && <TwoStepSetup user={user} factor={step.data} reload={step.reload} />}
       </Row>
       <Row title="Delete account">
-        <Form bad button="Delete my account forever" save={async f => { await checkPassword(user.email, f.password); await deleteAccount() }}>
+        <Form bad button="Delete my account forever" save={async f => { await checkPassword(user.email, f.password); await deleteAccount(profile.avatar_url) }}>
           <p>This deletes your profile, reviews, messages and points right away. It can’t be undone. Groups and outings you started pass to someone else in them.</p><Password />
         </Form>
       </Row>

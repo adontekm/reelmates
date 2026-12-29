@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { run, sendMessage } from '@/lib/db'
 import { fromRow, nightOf } from '@/lib/movies'
 import { nameOf } from '@/lib/groups'
-import { Avatar, Img, MoviePicker, Spoiler } from './ui'
+import { Avatar, Img, MoviePicker, Spoiler, colorOf } from './ui'
 
 const HOUR = 36e5
 function stamp(date) {
@@ -58,7 +58,7 @@ function Message({ m, me, first, last, admin, reported, canPlan, group, act, ret
     onDoubleClick: vote,
   }
   return (
-    <div ref={box} className={`im-m ${mine ? 'me' : ''} ${last ? 'last' : ''} ${m.wait ?? ''}`}>
+    <div ref={box} className={`im-m ${mine ? 'me' : ''} ${last ? 'last' : ''} ${m.wait ?? ''}`} style={mine ? undefined : { '--who': colorOf(m.profiles) }}>
       {!mine && first && <small>{nameOf(m.profiles)}</small>}
       <div className="im-r">
         {!mine && <span className="im-a">{last && <Avatar person={m.profiles} />}</span>}
@@ -84,7 +84,14 @@ function Message({ m, me, first, last, admin, reported, canPlan, group, act, ret
   )
 }
 
-export default function Chat({ id, user, messages, admin, reported, films, act, reload, invite }) {
+// "Sam joined the group" lines. Only as far back as the messages on screen go, and not for whoever runs the group.
+function joins(group, me, messages) {
+  const from = messages.length === 100 ? messages[0].created_at : ''
+  return group.group_members.filter(m => m.joined_at && m.user_id !== group.admin_id && m.joined_at > from)
+    .map(m => ({ id: `join-${m.user_id}`, joined: m.user_id === me ? 'You' : nameOf(m.profiles), created_at: m.joined_at }))
+}
+
+export default function Chat({ id, user, group, messages, admin, reported, films, act, reload, invite }) {
   const [text, setText] = useState('')
   const [spoiler, setSpoiler] = useState(false)
   const [plus, setPlus] = useState(false)
@@ -93,7 +100,7 @@ export default function Chat({ id, user, messages, admin, reported, films, act, 
   const [mine, setMine] = useState([])
   const list = useRef(null), field = useRef(null), low = useRef(true)
   const waiting = mine.filter(p => !messages.some(m => m.id === p.saved))
-  const all = [...messages, ...waiting]
+  const all = [...[...messages, ...joins(group, user.id, messages)].sort((a, b) => new Date(a.created_at) - new Date(b.created_at)), ...waiting]
   const lastMine = messages.at(-1)?.user_id === user.id && !waiting.length ? messages.at(-1).id : null
 
   // Stay at the newest message, unless you've scrolled up to read.
@@ -124,13 +131,13 @@ export default function Chat({ id, user, messages, admin, reported, films, act, 
           return (
             <div key={m.id}>
               {newTime && <p className="im-t"><b>{day}</b> {time}</p>}
-              <Message m={m} me={user.id} admin={admin} group={id} act={act} reported={reported.includes(m.id)} canPlan={films.some(f => f.id === m.tmdb_id)} retry={() => deliver(m)}
-                first={newTime || before.user_id !== m.user_id} last={!after || after.user_id !== m.user_id || gap(m, after)} />
+              {m.joined ? <p className="im-t"><b>{m.joined}</b> {group.for_outing ? (m.joined === 'You' ? 'are going' : 'is going') : 'joined the group'}</p> : <Message m={m} me={user.id} admin={admin} group={id} act={act} reported={reported.includes(m.id)} canPlan={films.some(f => f.id === m.tmdb_id)} retry={() => deliver(m)}
+                first={newTime || before.user_id !== m.user_id} last={!after || after.user_id !== m.user_id || gap(m, after)} />}
               {m.id === lastMine && <p className="im-d">Delivered</p>}
             </div>
           )
         })}
-        {!all.length && <div className="im-0"><p>No messages yet. Say hi, or bring some friends in.</p><button className="btn" onClick={invite}>Invite people</button></div>}
+        {!messages.length && !waiting.length && <div className="im-0">{group.for_outing ? <p>Say hi. Sort out seats and where to meet.</p> : <><p>No messages yet. Say hi, or bring some friends in.</p><button className="btn" onClick={invite}>Invite people</button></>}</div>}
       </div>
       <form className="im-c" onSubmit={e => { e.preventDefault(); send() }}>
         <div className="im-p">

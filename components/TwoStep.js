@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { enterCode, leave, twoStep } from '@/lib/auth'
+import { NAME } from '@/lib/brand'
 import { Problem } from './ui'
 
 export function CodeField({ value, onChange }) {
@@ -20,7 +21,7 @@ export default function TwoStep() {
   return (
     <div className="auth">
       <h1>Enter your code</h1>
-      <p className="sub" style={{ marginTop: 14 }}>Open your authenticator app and type the 6-digit code for ReelMates.</p>
+      <p className="sub" style={{ marginTop: 14 }}>Open your authenticator app and type the 6-digit code for {NAME}.</p>
       <form onSubmit={submit}>
         <label htmlFor="code">Code</label><CodeField value={code} onChange={setCode} />
         <Problem>{state.error}</Problem>

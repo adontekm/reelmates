@@ -11,7 +11,7 @@ import { Avatar, Chips, Loading, Problem } from '@/components/ui'
 
 // Adds points up in the browser from the latest 1,000 right answers. Move this into the database before that fills up.
 async function load(span) {
-  let query = supabase.from('quiz_answers').select('user_id, profiles(username, full_name)').eq('correct', true).order('created_at', { ascending: false }).limit(1000)
+  let query = supabase.from('quiz_answers').select('user_id, profiles(username, full_name, avatar_url)').eq('correct', true).order('created_at', { ascending: false }).limit(1000)
   if (span === 'week') query = query.gte('created_at', new Date(Date.now() - 7 * 864e5).toISOString())
   const people = new Map()
   for (const row of await run(query)) {

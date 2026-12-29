@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { signUp, usernameProblem } from '@/lib/auth'
 import CheckEmail from '@/components/CheckEmail'
+import { NAME } from '@/lib/brand'
 import { Problem } from '@/components/ui'
 
 export default function SignupPage() {
@@ -35,7 +36,7 @@ export default function SignupPage() {
   if (state.sent) return <CheckEmail email={form.email.trim()} />
   return (
     <div className="auth">
-      <h1>Join ReelMates</h1>
+      <h1>Join {NAME}</h1>
       <p className="sub" style={{ marginTop: 14 }}>Rate films, plan nights out and find your movie people.</p>
       <form onSubmit={submit}>
         <label htmlFor="username">Username</label>

@@ -19,6 +19,8 @@ export function AuthProvider({ children }) {
   const [locked, setLocked] = useState(false)
   // True after opening the link in a reset-password email.
   const [recovering, setRecovering] = useState(false)
+  // True for the main account, which can see reports. Null while checking.
+  const [admin, setAdmin] = useState(null)
   const router = useRouter()
 
   useEffect(() => {
@@ -56,6 +58,7 @@ export function AuthProvider({ children }) {
       if (!p && !await accountExists()) return signOut()
       if (live) { setProfile(p); setNeedsProfile(!p) }
     }, e => console.error('Profile did not load:', e.message))
+    supabase.from('app_admins').select('user_id').eq('user_id', id).then(({ data }) => live && setAdmin(!!data?.length))
     supabase.from('quiz_answers').select('key').limit(1).then(({ error }) => live && setReady(!error))
     supabase.from('quiz_answers').select('key', { count: 'exact', head: true }).eq('user_id', id).eq('correct', true).then(({ count, error }) => live && setPoints(error ? null : (count ?? 0) * POINTS))
     return () => { live = false }
@@ -64,7 +67,7 @@ export function AuthProvider({ children }) {
   }, [id])
 
   return (
-    <AuthContext.Provider value={{ user, profile: user ? profile : null, loading, needsProfile: !!user && needsProfile, ready: user ? ready : false, points: user ? points : null, addPoints, refreshProfile, recovering }}>
+    <AuthContext.Provider value={{ user, profile: user ? profile : null, loading, needsProfile: !!user && needsProfile, ready: user ? ready : false, points: user ? points : null, addPoints, refreshProfile, recovering, admin: user ? admin : false }}>
       {user && locked ? <TwoStep /> : children}
     </AuthContext.Provider>
   )

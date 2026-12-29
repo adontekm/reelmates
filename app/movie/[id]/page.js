@@ -65,7 +65,7 @@ export default function MoviePage({ params, searchParams }) {
         </div>
         <h2>Reviews</h2>
         <Problem>{reviews.error}</Problem>
-        <Reviews all={all} />
+        <Reviews all={all} id={Number(id)} />
       </div>
       {planning && inTheaters(movie) && <PlanForm movie={movie} group={group} onClose={() => setPlanning(false)} />}
       {sending && <SendToGroup movie={movie} onClose={() => setSending(false)} />}

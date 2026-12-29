@@ -10,6 +10,7 @@ import { saveProfile } from '@/lib/auth'
 import { run } from '@/lib/db'
 import { api } from '@/lib/movies'
 import { GENRES, genreIds, genresOf } from '@/lib/taste'
+import { saveGenres } from '@/lib/people'
 import { takeInvite } from '@/lib/groups'
 import { Chips, Loading, MoviePicker, Poster, Problem } from '@/components/ui'
 
@@ -67,12 +68,11 @@ export default function WelcomePage() {
   if (needsProfile) return <FinishProfile />
   if (!profile) return <Loading />
 
-  async function saveGenres() {
+  async function next() {
     setState({ busy: true })
-    const { error } = await supabase.auth.updateUser({ data: { genres } })
-    if (error) return setState({ error: error.message })
+    try { await saveGenres(user, genres) } catch (e) { return setState({ error: e.message }) }
     setState({})
-    if (!ready) return router.push(takeInvite() ?? '/for-you')
+    if (!ready) return router.push(takeInvite() ?? '/')
     setStep(2); window.scrollTo(0, 0)
   }
   function toggle({ id, title, poster }) {
@@ -87,7 +87,7 @@ export default function WelcomePage() {
       const rows = await run(supabase.from('profiles').update({ favorites }).eq('id', user.id).select('id'))
       if (!rows.length) throw new Error('Your favorites could not be saved.')
       await refreshProfile()
-      router.push(takeInvite() ?? '/for-you')
+      router.push(takeInvite() ?? '/')
     } catch (e) { setState({ error: e.message }) }
   }
 
@@ -96,16 +96,16 @@ export default function WelcomePage() {
     <div className="wel g">
       {step === 1 ? <>
         <h1>What do you like to watch?</h1>
-        <p className="sub" style={{ marginTop: 10 }}>Pick at least three. We use them for your picks, your questions and the groups you see first.</p>
+        <p className="sub" style={{ marginTop: 10 }}>Pick at least three, or as many as you like. They all shape what you see. The first four you pick show on your profile.</p>
         <Chips options={Object.keys(GENRES).map(g => [g, g])} value={genres} onChange={g => setPicked(p => { const now = p ?? genresOf(user); return now.includes(g) ? now.filter(x => x !== g) : [...now, g] })} />
         <Problem>{state.error}</Problem>
-        <div className="go"><button className="btn" disabled={genres.length < 3 || state.busy} onClick={saveGenres}>Next</button><span className="sub">{genres.length < 3 ? `${3 - genres.length} more` : `${genres.length} picked`}</span></div>
+        <div className="go"><button className="btn" disabled={genres.length < 3 || state.busy} onClick={next}>Next</button><span className="sub">{genres.length < 3 ? `${3 - genres.length} more` : `${genres.length} picked`}</span></div>
       </> : <>
         <h1>Now your four favorites</h1>
         <p className="sub" style={{ marginTop: 10 }}>They go at the top of your profile. You can change them any time. <button className="lnk" onClick={() => setSearching(true)}>Search for a film</button></p>
         <Problem>{state.error ?? films.error}</Problem>
         {films.loading ? <Loading /> : <div className="pick">{shown.map(m => <div key={m.id} style={{ position: 'relative' }}><Poster movie={m} onPick={toggle} on={favorites.some(f => f.id === m.id)} /></div>)}</div>}
-        <div className="go"><button className="btn" disabled={state.busy || !favorites.length} onClick={finish}>Done</button><span className="sub">{favorites.length} of 4</span><button className="lnk" onClick={() => router.push(takeInvite() ?? '/for-you')}>Skip</button></div>
+        <div className="go"><button className="btn" disabled={state.busy || !favorites.length} onClick={finish}>Done</button><span className="sub">{favorites.length} of 4</span><button className="lnk" onClick={() => router.push(takeInvite() ?? '/')}>Skip</button></div>
         {searching && <MoviePicker title="Find a favorite" start={films.data} onPick={m => { toggle(m); setSearching(false) }} onClose={() => setSearching(false)} />}
       </>}
     </div>

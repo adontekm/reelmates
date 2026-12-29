@@ -31,7 +31,7 @@ export default function HowWasIt() {
         <h2>How was {movie.title}?</h2>
         <p className="sub">You planned it for {day}{names.length > 0 && ` with ${crew}`}.</p>
         <div className="rate">{[1, 2, 3, 4, 5].map(i => <button key={i} className={i <= (rated?.rating ?? 0) ? 'on' : ''} aria-label={`${i} ${i === 1 ? 'star' : 'stars'}`} onClick={() => rate(i)}>★</button>)}</div>
-        <p role="status">{rated && <>Saved. <Link className="lnk" href={`/movie/${movie.id}`}>{names.length ? 'Say more and see what they thought' : 'Say more about it'}</Link></>}</p>
+        <p role="status">{rated && <>Saved. <Link className="lnk" href={`/movie/${movie.id}`}>{names.length ? 'Leave a note and see what they thought' : 'Leave a note'}</Link></>}</p>
         <Problem>{error}</Problem>
       </div>
     </section>

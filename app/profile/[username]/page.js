@@ -7,58 +7,36 @@ import { useAuth } from '@/context/AuthContext'
 import { leave } from '@/lib/auth'
 import { useData } from '@/lib/useData'
 import { REVIEW, latest, run } from '@/lib/db'
-import { POINTS, genresOf, rankOf } from '@/lib/taste'
+import { POINTS, rankOf } from '@/lib/taste'
 import { fromRow } from '@/lib/movies'
-import { Avatar, Chips, Loading, MoviePicker, Poster, Problem, Stars, Strip, Tile } from '@/components/ui'
+import { linkName, photoUrl } from '@/lib/people'
+import { Chips, Dialog, Loading, Problem, Still, Strip, Tile, colorOf } from '@/components/ui'
 import { useWatchlist } from '@/components/theaters'
-import ReviewCard from '@/components/ReviewCard'
+import { SHOW_POINTS } from '@/lib/brand'
+import { PER_DAY, tierOf } from '@/lib/tickets'
+import Favorites from '@/components/Favorites'
+import FollowButton from '@/components/FollowButton'
+import FollowList from '@/components/FollowList'
+import MonthTitle from '@/components/MonthTitle'
+import GenreForm from '@/components/GenreForm'
+import Ticket from '@/components/Ticket'
+import ReviewWall from '@/components/ReviewWall'
 
 async function load(username, me) {
   const profile = await run(supabase.from('profiles').select('*').eq('username', username).maybeSingle())
   if (!profile) return null
-  const count = (table, column) => supabase.from(table).select('*', { count: 'exact', head: true }).eq(column, profile.id).then(r => r.count ?? 0)
-  const [reviews, followers, following, follow] = await Promise.all([
+  const own = me === profile.id
+  const [reviews, [counts], follow, back, asked, waiting] = await Promise.all([
     run(supabase.from('reviews').select(REVIEW).eq('author_id', profile.id).order('created_at', { ascending: false })),
-    count('follows', 'following_id'), count('follows', 'follower_id'),
+    run(supabase.rpc('follow_counts', { pid: profile.id })),
     me ? run(supabase.from('follows').select('follower_id').eq('follower_id', me).eq('following_id', profile.id)) : [],
+    me ? run(supabase.from('follows').select('follower_id').eq('follower_id', profile.id).eq('following_id', me)) : [],
+    me && !own ? run(supabase.from('follow_requests').select('following_id').eq('follower_id', me).eq('following_id', profile.id)) : [],
+    own ? run(supabase.from('follow_requests').select('follower_id').eq('following_id', me)) : [],
   ])
-  return { profile, reviews: latest(reviews), followers, following, isFollowing: follow.length > 0 }
-}
-
-function Favorites({ profile, own, start, onSaved }) {
-  const { user, ready, refreshProfile } = useAuth()
-  const [slot, setSlot] = useState(null)
-  const [error, setError] = useState('')
-  const films = profile.favorites ?? []
-  if (!films.length && !(own && ready)) return null
-
-  async function save(next) {
-    setSlot(null)
-    try {
-      setError('')
-      const rows = await run(supabase.from('profiles').update({ favorites: next }).eq('id', user.id).select('id'))
-      if (!rows.length) throw new Error('Your favorites could not be saved.')
-      onSaved(); refreshProfile()
-    } catch (e) { setError(e.message) }
-  }
-  function pick({ id, title, poster }) {
-    const next = films.filter((f, i) => f.id !== id && i !== slot)
-    next.splice(Math.min(slot, next.length), 0, { id, title, poster })
-    save(next.slice(0, 4))
-  }
-
-  return (
-    <>
-      <h2 style={{ marginTop: 10 }}>Four favorites</h2>
-      <Problem>{error}</Problem>
-      <div className="f4">
-        {[0, 1, 2, 3].map(i => films[i]
-          ? <div key={i}><Poster movie={films[i]} />{own && <button className="fl" style={{ minHeight: 44, fontSize: 15 }} aria-label={`Change ${films[i].title}`} onClick={() => setSlot(i)}>Change</button>}</div>
-          : own && <button key={i} className="fslot" onClick={() => setSlot(i)}>Add a favorite</button>)}
-      </div>
-      {slot !== null && <MoviePicker title="Pick a favorite" start={start} onPick={pick} onClose={() => setSlot(null)} />}
-    </>
-  )
+  const state = follow.length ? 'on' : asked.length ? 'asked' : 'off'
+  // Friends follow each other. Only they can open the lists, and only followers see a private page.
+  return { profile, reviews: latest(reviews), ...counts, state, waiting: waiting.length, friends: own || (follow.length > 0 && back.length > 0), locked: profile.is_private && !own && !follow.length }
 }
 
 function Rank({ points, own }) {
@@ -73,6 +51,19 @@ function Rank({ points, own }) {
   )
 }
 
+// Where they are this year. People looking at someone else see the tier and not the countdown.
+function Tier({ reviews, own }) {
+  const now = tierOf(reviews)
+  const last = tierOf(reviews, now.year - 1)
+  if (!own && !now.name && !last.name) return null
+  return (
+    <section className="tier">
+      <div><small>{now.year}</small><b>{now.name ?? 'No tier yet'}</b><span className="sub">{now.count} {now.count === 1 ? 'ticket' : 'tickets'} this year{last.name && `. ${last.name} in ${last.year}`}</span></div>
+      {own && now.next && <div><i><i style={{ width: `${Math.round(now.next.from * 100)}%` }} /></i><p><b>{now.next.in} more</b> to {now.next.name}</p><small className="sub">Up to {PER_DAY} a day count. Starts over January 1.</small></div>}
+    </section>
+  )
+}
+
 export default function ProfilePage({ params }) {
   const username = decodeURIComponent(use(params).username)
   const { user, ready } = useAuth()
@@ -80,47 +71,72 @@ export default function ProfilePage({ params }) {
   const person = page.data?.profile
   const own = !!user && user.id === person?.id
   const list = useWatchlist()
-  const points = useData(person && ready ? `points-${person.id}` : null, () => run(supabase.from('quiz_answers').select('key').eq('user_id', person.id).eq('correct', true)))
+  const points = useData(SHOW_POINTS && person && ready ? `points-${person.id}` : null, () => run(supabase.from('quiz_answers').select('key').eq('user_id', person.id).eq('correct', true)))
   const [tab, setTab] = useState('rated')
+  const [count, setCount] = useState(12)
   const [error, setError] = useState('')
+  const [open, setOpen] = useState(null) // 'followers', 'following' or 'genres'
 
   if (page.loading) return <Loading />
   if (!person) return <div className="g load">{page.error ?? 'No one here has that username.'}</div>
-  const { reviews, followers, following, isFollowing } = page.data
-  const said = reviews.filter(r => r.content)
+  const { reviews, followers, following, state, waiting, friends, locked } = page.data
+  const said = reviews.filter(r => r.said)
+  const first = (person.full_name || person.username).split(' ')[0]
 
-  async function toggleFollow() {
-    const t = supabase.from('follows')
-    try { setError(''); await run(isFollowing ? t.delete().eq('follower_id', user.id).eq('following_id', person.id) : t.insert({ follower_id: user.id, following_id: person.id })); page.reload() } catch (e) { setError(e.message) }
-  }
+  const people = (kind, n, label) => (friends ? <button onClick={() => setOpen(kind)}><b>{n}</b>{label}</button> : <span title="Only friends can open this"><b>{n}</b>{label}</span>)
 
   return (
     <>
-      <div className="pf g">
-        <Avatar person={person} />
-        <div>
-          <h1 className="ti">{person.full_name || person.username}</h1>
-          <p className="sub">@{person.username}{person.location && `, ${person.location}`}</p>
-          {person.bio && <p style={{ marginTop: 8 }}>{person.bio}</p>}
-          <div className="nums">
-            <span><b>{reviews.length}</b> rated</span><span><b>{followers}</b> {followers === 1 ? 'follower' : 'followers'}</span><span><b>{following}</b> following</span>
+      <div className="pb-w">
+      {person.favorites?.[0] && <div className="pb-s" aria-hidden="true"><Still key={person.favorites[0].id} movie={person.favorites[0]} size="w1280" /></div>}
+      <div className="pb g">
+      <aside>
+        <div className="pass">
+          {locked ? <div className="pass-t"><span>Followers only</span><b>Private page</b></div> : <MonthTitle person={person} reviews={reviews} own={own} />}
+          <div className="pass-p" style={{ background: colorOf(person) }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {person.avatar_url ? <img src={photoUrl(person.avatar_url)} alt="" /> : <>{(person.full_name || person.username)[0].toUpperCase()}{own && <Link href="/settings">Add your photo</Link>}</>}
           </div>
-          {points.data && <Rank points={points.data.length * POINTS} own={own} />}
-          {own && <p style={{ marginTop: 10 }}>{genresOf(user).join(', ')} <Link className="lnk" href="/welcome">{genresOf(user).length ? 'Change genres' : 'Pick your genres'}</Link></p>}
+          {own && person.is_private && <Link className="pass-l" href="/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.5a5 5 0 0 1 10 0V10M5 10h14v10H5z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" /></svg><span><b>Your page is private</b>Only people you let in see your tickets and reviews.</span></Link>}
+          <div className="pass-i">
+            <h1>{person.full_name || person.username}</h1>
+            {person.roles?.length > 0 && <p><b>{person.roles.join(', ')}</b></p>}
+            <p className="pass-u">@{person.username}{person.location && `, ${person.location}`}</p>
+            {person.bio && <p className="pass-b">{person.bio}</p>}
+            {person.links?.length > 0 && <p className="lks">{person.links.map(l => <a key={l} className="lnk" href={l} target="_blank" rel="noreferrer nofollow ugc">{linkName(l)}</a>)}</p>}
+            {(own || person.genres?.length > 0) && <div className="gen">{(person.genres ?? []).map(g => <span key={g}>{g}</span>)}{own && <button className="lnk" onClick={() => setOpen('genres')}>{person.genres?.length ? 'Change' : 'Pick your genres'}</button>}</div>}
+            {points.data && <Rank points={points.data.length * POINTS} own={own} />}
+            <div className="nums">
+              {!locked && <span><b>{reviews.length}</b>rated</span>}{people('followers', followers, followers === 1 ? 'follower' : 'followers')}{people('following', following, 'following')}
+            </div>
+          </div>
         </div>
+        {waiting > 0 && <button className="btn main ask" onClick={() => setOpen('followers')}>{waiting === 1 ? 'Someone wants' : `${waiting} people want`} to follow you</button>}
         {own ? <div className="acts"><Link className="btn s" href="/settings">Edit profile</Link><button className="btn s" onClick={leave}>Sign out</button></div>
-          : user && <button className={`btn ${isFollowing ? 's' : ''}`} onClick={toggleFollow}>{isFollowing ? 'Following' : 'Follow'}</button>}
-      </div>
-      <div className="g">
+          : user && <div className="acts"><FollowButton key={`${person.id}-${state}`} me={user.id} person={person} state={state} onChange={page.reload} onError={setError} /></div>}
+      </aside>
+      <div>
         <Problem>{error}</Problem>
-        <Favorites profile={person} own={own} start={reviews.map(fromRow)} onSaved={page.reload} />
-        <div style={{ margin: 'clamp(40px,5vw,72px) 0 18px' }}>
-          {own && ready ? <Chips options={[['rated', 'Rated'], ['want', 'Want to see']]} value={tab} onChange={setTab} /> : <h2 style={{ margin: 0 }}>Rated</h2>}
+        {(own || person.favorites?.length > 0) && <h2 style={{ marginTop: 0 }}>{own ? 'Your four favorites' : 'Four favorites'}</h2>}
+        <Favorites profile={person} own={own} onSaved={page.reload} />
+        {locked ? <div className="lock"><h2>{first} keeps this page private</h2><p>{!user ? 'Log in and ask to follow them to see their tickets and reviews.' : state === 'asked' ? `You asked to follow ${first}. If they let you in, their tickets and reviews show up here.` : `Ask to follow ${first} to see their tickets and reviews.`}</p></div> : <>
+        <Tier reviews={reviews} own={own} />
+        <div style={{ margin: '34px 0 18px' }}>
+          {own && ready ? <Chips options={[['rated', 'Your tickets'], ['want', 'Want to see']]} value={tab} onChange={setTab} /> : <h2 style={{ margin: 0 }}>{own ? 'Your tickets' : `${first}’s tickets`}</h2>}
         </div>
         {tab === 'want' && own
           ? <><Problem>{list.error}</Problem><Strip>{(list.data ?? []).map(w => <Tile key={w.tmdb_id} movie={fromRow(w)} />)}</Strip>{list.data?.length === 0 && <p className="sub">Tap Want to see on a movie and it lands here.</p>}</>
-          : <><Strip>{reviews.map(r => <Tile key={r.id} movie={fromRow(r)} sub={<><Stars n={r.rating} />{r.seen_format && ` ${r.seen_format}`}{r.rewatch && ', rewatch'}</>} />)}</Strip>{!reviews.length && <p className="sub">Nothing rated yet.</p>}</>}
-        {said.length > 0 && <><h2>Reviews</h2><div className="qs">{said.map(r => <ReviewCard key={r.id} review={r} />)}</div></>}
+          : <><div className="tks">{reviews.slice(0, count).map(r => <Ticket key={r.id} review={r} person={own ? person : undefined} />)}</div>
+            {reviews.length > count && <button className="btn s" style={{ marginTop: 16 }} onClick={() => setCount(c => c + 24)}>Show more tickets</button>}
+            {!reviews.length && <p className="sub">{own ? 'Rate a movie and your first ticket lands here.' : 'No tickets yet.'}</p>}</>}
+        </>}
+      </div>
+      </div>
+      </div>
+      <div className="g">
+        {open === 'genres' && <Dialog title="Your genres" onClose={() => setOpen(null)}><GenreForm onSaved={() => { setOpen(null); page.reload() }} /></Dialog>}
+        {(open === 'followers' || open === 'following') && <FollowList key={`${open}-${person.id}`} person={person} kind={open} onClose={() => setOpen(null)} onChange={page.reload} />}
+        {said.length > 0 && <><h2>{own ? 'What you said' : `What ${first} said`}</h2><ReviewWall key={person.id} reviews={said} films /></>}
       </div>
     </>
   )
