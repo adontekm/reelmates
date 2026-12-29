@@ -85,6 +85,10 @@ Update this file whenever a big decision is made (product, stack, schema, scope,
 - **2026-12-28: About 1,000 monthly titles** in `lib/titles.js`, funny on purpose. The pick looks random but is the same for everyone who opens the page that month. Titles can't contain commas.
 - **2026-12-28: Your own pass says when your page is private**, and links to Settings.
 - **2026-12-28: The vote sits beside the chat.** Regular groups have a movie panel on the right (`components/MoviePanel.js`): this week's movie, the vote for next week, and every movie sent in the chat, which can be voted for with one click. This replaces the vote inside the group's info window, which was hard to find. Outing chats don't have the panel. On small screens it stays in the info window.
+- **2026-12-29: Spec-driven development.** Features get a spec in `specs/` before they're built. `HANDOFF.md` holds the current state and is updated before every push, with a detailed commit message. The rules are in `AGENTS.md`, so any assistant on any computer follows them.
+- **2026-12-29: Crew is next.** Without it Samerow is too close to other movie sites. No new movie features until it works. First version: Projects and People views with your city first, "Post a project" (title, short description, city, date, roles needed, paid or unpaid), "I'm in" with a role, the poster says yes or no, and everyone let in shares a project chat. People searches by role and city. No private messages, ratings, payments, resumes, uploads or job board.
+- **2026-12-29: Catchphrase** for the sign-up and About pages: "Most apps tell you who made it. Samerow helps you find who to make it with." Never name IMDb on the site.
+- **2026-12-29: Language rules.** Swearing is fine. Slurs are blocked everywhere people type, including obvious misspellings, without blocking normal words or real movie titles. A block says why in one plain sentence. Threats, harassment and hate are handled by reports. Report and block must work on project posts, profiles, reviews, notes and every chat before Crew goes live.
 
 ## Checked so far (2026-12-23)
 
