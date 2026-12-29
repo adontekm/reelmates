@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { signIn } from '@/lib/auth'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useAuth } from '@/context/AuthContext'
 import { takeInvite } from '@/lib/groups'
 import CheckEmail from '@/components/CheckEmail'
 
@@ -14,6 +15,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const router = useRouter()
+  const { gone } = useAuth()
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -36,7 +38,7 @@ export default function LoginPage() {
     <div>
       <div className="auth">
         <h1>Welcome back</h1>
-        <p className="sub" style={{ marginTop: 14 }}>Good to see you.</p>
+        <p className="sub" style={{ marginTop: 14 }}>{gone ? 'You were signed out. Log in to pick up where you left off.' : 'Good to see you.'}</p>
 
         <form onSubmit={handleSubmit}>
           <label>Email

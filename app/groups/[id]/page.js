@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { useData } from '@/lib/useData'
 import { answerInvite, joinGroup, loadGroups, markSeen, nameOf, people, rememberInvite } from '@/lib/groups'
+import { dayOf } from '@/lib/crew'
 import { OUTING, run } from '@/lib/db'
 import { api, fromRow, nightOf } from '@/lib/movies'
 import Chat from '@/components/Chat'
@@ -33,19 +34,20 @@ async function load(id, user, ready) {
     return { group, member, asked: asked.length > 0, host }
   }
   // Owners and co-owners run the group. Only the owner picks co-owners or deletes it.
-  const owner = group.admin_id === user.id && !group.for_outing
+  const owner = group.admin_id === user.id && !group.for_outing && !group.for_project
   const admin = group.admin_id === user.id || group.group_members.some(m => m.user_id === user.id && m.co_owner)
-  const [messages, blocked, requests, reported, [outing], barred] = await Promise.all([
+  const [messages, blocked, requests, reported, [outing], barred, [project]] = await Promise.all([
     run(supabase.from('group_messages').select(MESSAGE).eq('group_id', id).order('created_at', { ascending: false }).limit(100)),
     run(supabase.from('user_blocks').select('blocked_id').eq('blocker_id', user.id)),
     admin ? run(supabase.from('group_requests').select('user_id, profiles!group_requests_user_id_fkey(username, full_name, avatar_url)').eq('group_id', id)) : [],
     run(supabase.from('message_reports').select('message_id')),
     group.for_outing ? run(supabase.from('outings').select(OUTING).eq('id', group.for_outing)) : [],
     admin ? run(supabase.from('group_blocks').select('user_id').eq('group_id', id)) : [],
+    group.for_project ? run(supabase.from('projects').select('*').eq('id', group.for_project)) : [],
   ])
   const out = barred.length ? await run(supabase.from('profiles').select('id, username, full_name, avatar_url').in('id', barred.map(b => b.user_id))) : []
   const hidden = blocked.map(b => b.blocked_id)
-  return { group, member, admin, owner, out, outing, requests, blocked: hidden, reported: reported.map(r => r.message_id), messages: messages.reverse().filter(m => !hidden.includes(m.user_id)) }
+  return { group, member, admin, owner, out, outing, project, requests, blocked: hidden, reported: reported.map(r => r.message_id), messages: messages.reverse().filter(m => !hidden.includes(m.user_id)) }
 }
 
 // What an outing's chat is for, always in view: the movie, when and where, and whether you're really coming.
@@ -98,11 +100,11 @@ export default function GroupPage({ params }) {
   }
   const invite = () => { setInfo(false); setInviting(true) }
   const films = out.data ? [...out.data.now, ...out.data.back] : []
-  const { group, member, asked, host, outing, messages = [], requests = [] } = page.data ?? {}
+  const { group, member, asked, host, outing, project, messages = [], requests = [] } = page.data ?? {}
   // The movie this chat is about right now: the outing's, or the last one someone sent.
   const about = outing ?? messages.findLast(m => m.tmdb_id && !m.spoiler)
 
-  const panel = ready && member && !outing && !group.for_outing
+  const panel = ready && member && !group.for_outing && !group.for_project
 
   return (
     <div className={`im ${panel ? 'has-vp' : ''}`}>
@@ -114,6 +116,7 @@ export default function GroupPage({ params }) {
           {group && (member ? <button onClick={() => { setNote({}); setInfo(true) }}><Faces group={group} me={user.id} /><b>{group.name} <i aria-hidden="true">›</i></b></button> : <span><b>{group.name}</b></span>)}
         </div>
         {outing && <Plan outing={outing} reload={reload} />}
+        {project && <div className="im-o pj"><p><b>{project.cancelled_at ? 'This project was cancelled' : `${dayOf(project.happens_on)} in ${project.city.split(',')[0]}`}</b>{project.about}</p><Link className="btn" href="/crew">See the project</Link></div>}
         {!info && (note.error || page.error || note.done) && <p className="im-x" role="status">{note.error || page.error || note.done}</p>}
         {page.loading ? <Loading /> : !group ? <p className="im-0">{page.error ? '' : 'That group doesn’t exist.'}</p>
           : !member ? (

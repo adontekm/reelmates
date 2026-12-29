@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { REVIEW, latest, run } from '@/lib/db'
 import { fromRow } from '@/lib/movies'
-import { nameOf } from '@/lib/groups'
+import { Name } from '@/context/OnlineContext'
+import Safety from './Safety'
 import Meme from './Meme'
 import { useLike } from './ReviewCard'
 import { Avatar, Img, Problem, Spoiler, Stars, Still } from './ui'
@@ -34,8 +35,9 @@ function Quote({ review: r, big, still: scene, film }) {
       </div>
       <div className="who">
         <Avatar person={r.profiles} />
-        <div><Link href={`/profile/${r.profiles?.username}`}><b>{nameOf(r.profiles)}</b></Link>{film && <small><Link href={`/movie/${movie.id}`}>{movie.title}</Link></small>}</div>
+        <div><Link href={`/profile/${r.profiles?.username}`}><b><Name person={r.profiles} /></b></Link>{film && <small><Link href={`/movie/${movie.id}`}>{movie.title}</Link></small>}</div>
         <button className="like" aria-pressed={liked} aria-label={`${liked ? 'Unlike' : 'Like'}, ${likes}`} disabled={!canLike} onClick={toggle}>{liked ? '♥' : '♡'} {likes}</button>
+        <Safety what="review" id={r.id} uid={r.author_id} person={r.profiles} />
       </div>
     </article>
   )

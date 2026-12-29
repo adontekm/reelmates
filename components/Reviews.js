@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { useAuth } from '@/context/AuthContext'
-import { nameOf } from '@/lib/groups'
+import { Name } from '@/context/OnlineContext'
 import ReviewWall, { KeepReading } from './ReviewWall'
 import { Avatar, Chips, Stars } from './ui'
 
@@ -42,7 +42,7 @@ export default function Reviews({ all, id }) {
       <ReviewWall key={`${stars}-${order}`} reviews={said}>
         {quiet.length > 0 && <div className="qt">
           <b>{said.length ? 'Just left stars' : 'No words on these yet, just stars'}</b>
-          {quiet.slice(0, QUIET).map(r => <Link key={r.id} href={`/profile/${r.profiles?.username}`}><Avatar person={r.profiles} />{nameOf(r.profiles)} <Stars n={r.rating} /></Link>)}
+          {quiet.slice(0, QUIET).map(r => <Link key={r.id} href={`/profile/${r.profiles?.username}`}><Avatar person={r.profiles} /><Name person={r.profiles} /> <Stars n={r.rating} /></Link>)}
           {quiet.length > QUIET && <span className="sub">and {quiet.length - QUIET} more</span>}
         </div>}
         {more}

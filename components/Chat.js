@@ -6,6 +6,9 @@ import { supabase } from '@/lib/supabase'
 import { run, sendMessage } from '@/lib/db'
 import { fromRow, nightOf } from '@/lib/movies'
 import { nameOf } from '@/lib/groups'
+import { Name } from '@/context/OnlineContext'
+import { SLUR } from '@/lib/safety'
+import { SafetyDialog } from './Safety'
 import { Avatar, Img, MoviePicker, Spoiler, colorOf } from './ui'
 
 const HOUR = 36e5
@@ -33,6 +36,7 @@ function Film({ m, me, group, canPlan, vote }) {
 
 function Message({ m, me, first, last, admin, reported, canPlan, group, act, retry }) {
   const [menu, setMenu] = useState(false)
+  const [safe, setSafe] = useState(false)
   const box = useRef(null), hold = useRef(null)
   const mine = m.user_id === me
   const liked = m.group_message_votes.some(v => v.user_id === me)
@@ -59,7 +63,7 @@ function Message({ m, me, first, last, admin, reported, canPlan, group, act, ret
   }
   return (
     <div ref={box} className={`im-m ${mine ? 'me' : ''} ${last ? 'last' : ''} ${m.wait ?? ''}`} style={mine ? undefined : { '--who': colorOf(m.profiles) }}>
-      {!mine && first && <small>{nameOf(m.profiles)}</small>}
+      {!mine && first && <small><Name person={m.profiles} /></small>}
       <div className="im-r">
         {!mine && <span className="im-a">{last && <Avatar person={m.profiles} />}</span>}
         <div className="im-b" {...touch}>
@@ -70,14 +74,14 @@ function Message({ m, me, first, last, admin, reported, canPlan, group, act, ret
             <div className="mo">
               <button onClick={vote}>{m.tmdb_id ? (liked ? 'Not down anymore' : 'I’m down') : liked ? 'Unlike' : 'Like'}</button>
               {m.body && <button onClick={pick(() => navigator.clipboard.writeText(m.body))}>Copy</button>}
-              {!mine && !reported && <button onClick={pick(() => run(supabase.from('message_reports').insert({ message_id: m.id, reporter_id: me })), 'Reported to the group admin.')}>Report</button>}
-              {!mine && <button onClick={pick(() => run(supabase.from('user_blocks').insert({ blocker_id: me, blocked_id: m.user_id })), `You won’t see ${nameOf(m.profiles)}’s messages.`)}>Block {nameOf(m.profiles)}</button>}
+              {!mine && <button onClick={() => { setMenu(false); setSafe(true) }}>Report or block</button>}
               {(mine || admin) && <button className="bad" onClick={pick(() => run(supabase.from('group_messages').delete().eq('id', m.id)))}>Delete</button>}
             </div>
           )}
         </div>
         {!m.wait && <button className="dots" aria-label="Message options" aria-expanded={menu} onClick={() => setMenu(!menu)}>•••</button>}
       </div>
+      {safe && <SafetyDialog what="message" id={m.id} uid={m.user_id} person={m.profiles} onClose={() => setSafe(false)} />}
       {admin && reported && <small><b>Reported by a member</b></small>}
       {m.wait === 'failed' && <button className="fail" onClick={retry}>Not delivered. Tap to try again.</button>}
     </div>
@@ -109,7 +113,12 @@ export default function Chat({ id, user, group, messages, admin, reported, films
   async function deliver(p) {
     const mark = change => setMine(now => now.map(x => (x.id === p.id ? { ...x, ...change } : x)))
     mark({ wait: 'sending' })
-    try { mark({ saved: await sendMessage({ user, group: id, body: p.body, movie: p.tmdb_id ? fromRow(p) : undefined, spoiler: p.spoiler }) }); reload() } catch { mark({ wait: 'failed' }) }
+    try { mark({ saved: await sendMessage({ user, group: id, body: p.body, movie: p.tmdb_id ? fromRow(p) : undefined, spoiler: p.spoiler }) }); reload() } catch (e) {
+      if (e.message !== SLUR) return mark({ wait: 'failed' })
+      // Trying again won't help, so hand the message back to change.
+      setMine(now => now.filter(x => x.id !== p.id)); setText(t => t || p.body); setSpoiler(p.spoiler)
+      act(() => { throw e })
+    }
   }
   function send(movie) {
     const body = text.trim()
@@ -131,13 +140,13 @@ export default function Chat({ id, user, group, messages, admin, reported, films
           return (
             <div key={m.id}>
               {newTime && <p className="im-t"><b>{day}</b> {time}</p>}
-              {m.joined ? <p className="im-t"><b>{m.joined}</b> {group.for_outing ? (m.joined === 'You' ? 'are going' : 'is going') : 'joined the group'}</p> : <Message m={m} me={user.id} admin={admin} group={id} act={act} reported={reported.includes(m.id)} canPlan={films.some(f => f.id === m.tmdb_id)} retry={() => deliver(m)}
+              {m.joined ? <p className="im-t"><b>{m.joined}</b> {group.for_outing ? (m.joined === 'You' ? 'are going' : 'is going') : group.for_project ? (m.joined === 'You' ? 'are on the crew' : 'is on the crew') : 'joined the group'}</p> : <Message m={m} me={user.id} admin={admin} group={id} act={act} reported={reported.includes(m.id)} canPlan={!group.for_project && films.some(f => f.id === m.tmdb_id)} retry={() => deliver(m)}
                 first={newTime || before.user_id !== m.user_id} last={!after || after.user_id !== m.user_id || gap(m, after)} />}
               {m.id === lastMine && <p className="im-d">Delivered</p>}
             </div>
           )
         })}
-        {!messages.length && !waiting.length && <div className="im-0">{group.for_outing ? <p>Say hi. Sort out seats and where to meet.</p> : <><p>No messages yet. Say hi, or bring some friends in.</p><button className="btn" onClick={invite}>Invite people</button></>}</div>}
+        {!messages.length && !waiting.length && <div className="im-0">{group.for_outing ? <p>Say hi. Sort out seats and where to meet.</p> : group.for_project ? <p>Say hi to your crew.</p> : <><p>No messages yet. Say hi, or bring some friends in.</p><button className="btn" onClick={invite}>Invite people</button></>}</div>}
       </div>
       <form className="im-c" onSubmit={e => { e.preventDefault(); send() }}>
         <div className="im-p">
@@ -145,7 +154,7 @@ export default function Chat({ id, user, group, messages, admin, reported, films
           {plus && <div className="mo up">
             <button type="button" onClick={() => { setPlus(false); setPicking(true) }}>Send a movie</button>
             <button type="button" onClick={() => { setPlus(false); setSpoiler(!spoiler); field.current.focus() }}>{spoiler ? 'Don’t hide as a spoiler' : 'Hide as a spoiler'}</button>
-            <Link href={`/night?group=${id}`}>Pick a movie for us</Link>
+            {!group.for_project && <Link href={`/night?group=${id}`}>Pick a movie for us</Link>}
           </div>}
         </div>
         <div className="im-f">

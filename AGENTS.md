@@ -12,7 +12,8 @@ These rules are for any coding assistant (Claude Code, Codex or another). Adonte
 
 1. Check for uncommitted work and unpushed commits, and tell Adonte what you find. Don't overwrite any.
 2. `git fetch`, then pull the latest of the branch named in `HANDOFF.md`.
-3. Read `HANDOFF.md`, then `NOTES.md` (decision log) and the specs it points to.
+3. Read `HANDOFF.md`, the top entry of the history file it names, then `NOTES.md` (decision log) and the specs it points to.
+4. Tell Adonte in a few lines where things stand and what's next. Adonte shouldn't have to explain anything twice.
 
 ## Spec first
 
@@ -22,7 +23,7 @@ Before building a feature, write or update `specs/<feature>.md`: why, what it do
 
 Commit and push only when Adonte asks. Each time:
 
-1. Update `HANDOFF.md` so it is true now.
+1. Update `HANDOFF.md` so it is true now, and write this session's synopsis at the top of the current file in `handoffs/` (asked, done, decided, not finished). When that file passes about 250 lines, start the next number.
 2. Add big decisions to the `NOTES.md` log with the date.
 3. Update the status in any spec you worked on.
 4. Write a commit message with a one-line title and these sections, skipping empty ones: **Added**, **Changed**, **Decided**, **Database** (migrations and whether they were applied), **Not tested**, **Next**. Use the same text if there is a pull request.

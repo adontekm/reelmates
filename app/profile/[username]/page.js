@@ -15,6 +15,9 @@ import { useWatchlist } from '@/components/theaters'
 import { SHOW_POINTS } from '@/lib/brand'
 import { PER_DAY, tierOf } from '@/lib/tickets'
 import Favorites from '@/components/Favorites'
+import { Dot } from '@/context/OnlineContext'
+import { unblock } from '@/lib/safety'
+import Safety from '@/components/Safety'
 import FollowButton from '@/components/FollowButton'
 import FollowList from '@/components/FollowList'
 import MonthTitle from '@/components/MonthTitle'
@@ -26,17 +29,18 @@ async function load(username, me) {
   const profile = await run(supabase.from('profiles').select('*').eq('username', username).maybeSingle())
   if (!profile) return null
   const own = me === profile.id
-  const [reviews, [counts], follow, back, asked, waiting] = await Promise.all([
+  const [reviews, [counts], follow, back, asked, waiting, barred] = await Promise.all([
     run(supabase.from('reviews').select(REVIEW).eq('author_id', profile.id).order('created_at', { ascending: false })),
     run(supabase.rpc('follow_counts', { pid: profile.id })),
     me ? run(supabase.from('follows').select('follower_id').eq('follower_id', me).eq('following_id', profile.id)) : [],
     me ? run(supabase.from('follows').select('follower_id').eq('follower_id', profile.id).eq('following_id', me)) : [],
     me && !own ? run(supabase.from('follow_requests').select('following_id').eq('follower_id', me).eq('following_id', profile.id)) : [],
     own ? run(supabase.from('follow_requests').select('follower_id').eq('following_id', me)) : [],
+    me && !own ? run(supabase.from('user_blocks').select('blocked_id').eq('blocker_id', me).eq('blocked_id', profile.id)) : [],
   ])
   const state = follow.length ? 'on' : asked.length ? 'asked' : 'off'
   // Friends follow each other. Only they can open the lists, and only followers see a private page.
-  return { profile, reviews: latest(reviews), ...counts, state, waiting: waiting.length, friends: own || (follow.length > 0 && back.length > 0), locked: profile.is_private && !own && !follow.length }
+  return { profile, reviews: latest(reviews), ...counts, state, barred: barred.length > 0, waiting: waiting.length, friends: own || (follow.length > 0 && back.length > 0), locked: profile.is_private && !own && !follow.length }
 }
 
 function Rank({ points, own }) {
@@ -79,7 +83,7 @@ export default function ProfilePage({ params }) {
 
   if (page.loading) return <Loading />
   if (!person) return <div className="g load">{page.error ?? 'No one here has that username.'}</div>
-  const { reviews, followers, following, state, waiting, friends, locked } = page.data
+  const { reviews, followers, following, state, waiting, friends, locked, barred } = page.data
   const said = reviews.filter(r => r.said)
   const first = (person.full_name || person.username).split(' ')[0]
 
@@ -99,7 +103,7 @@ export default function ProfilePage({ params }) {
           </div>
           {own && person.is_private && <Link className="pass-l" href="/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.5a5 5 0 0 1 10 0V10M5 10h14v10H5z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" /></svg><span><b>Your page is private</b>Only people you let in see your tickets and reviews.</span></Link>}
           <div className="pass-i">
-            <h1>{person.full_name || person.username}</h1>
+            <h1>{person.full_name || person.username}<Dot person={person} /></h1>
             {person.roles?.length > 0 && <p><b>{person.roles.join(', ')}</b></p>}
             <p className="pass-u">@{person.username}{person.location && `, ${person.location}`}</p>
             {person.bio && <p className="pass-b">{person.bio}</p>}
@@ -113,7 +117,8 @@ export default function ProfilePage({ params }) {
         </div>
         {waiting > 0 && <button className="btn main ask" onClick={() => setOpen('followers')}>{waiting === 1 ? 'Someone wants' : `${waiting} people want`} to follow you</button>}
         {own ? <div className="acts"><Link className="btn s" href="/settings">Edit profile</Link><button className="btn s" onClick={leave}>Sign out</button></div>
-          : user && <div className="acts"><FollowButton key={`${person.id}-${state}`} me={user.id} person={person} state={state} onChange={page.reload} onError={setError} /></div>}
+          : barred ? <div className="acts"><span className="sub">You blocked {person.full_name || person.username}.</span><button className="btn s" onClick={async () => { try { await unblock(user.id, person.id); page.reload() } catch (e) { setError(e.message) } }}>Unblock</button></div>
+          : user && <div className="acts"><FollowButton key={`${person.id}-${state}`} me={user.id} person={person} state={state} onChange={page.reload} onError={setError} /><Safety label="Report or block" what="profile" id={person.id} uid={person.id} person={person} /></div>}
       </aside>
       <div>
         <Problem>{error}</Problem>

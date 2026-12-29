@@ -89,6 +89,8 @@ Update this file whenever a big decision is made (product, stack, schema, scope,
 - **2026-12-29: Crew is next.** Without it Samerow is too close to other movie sites. No new movie features until it works. First version: Projects and People views with your city first, "Post a project" (title, short description, city, date, roles needed, paid or unpaid), "I'm in" with a role, the poster says yes or no, and everyone let in shares a project chat. People searches by role and city. No private messages, ratings, payments, resumes, uploads or job board.
 - **2026-12-29: Catchphrase** for the sign-up and About pages: "Most apps tell you who made it. Samerow helps you find who to make it with." Never name IMDb on the site.
 - **2026-12-29: Language rules.** Swearing is fine. Slurs are blocked everywhere people type, including obvious misspellings, without blocking normal words or real movie titles. A block says why in one plain sentence. Threats, harassment and hate are handled by reports. Report and block must work on project posts, profiles, reviews, notes and every chat before Crew goes live.
+- **2026-12-29: Crew, safety and the online dot.** Built from `specs/crew.md`. One Report or block window everywhere, blocks hide both ways, the main account can suspend people, and the database refuses slurs. No map, for privacy. An online dot shows across the site except on the Crew page, with an off switch.
+- **2026-12-29: Session history.** Each session gets a short synopsis in `handoffs/`, written before every push, so Adonte can switch computers without catching anyone up. `HANDOFF.md` stays short and says where things are now. A new numbered file starts when one gets long.
 
 ## Checked so far (2026-12-23)
 

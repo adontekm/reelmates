@@ -21,6 +21,8 @@ export function AuthProvider({ children }) {
   const [recovering, setRecovering] = useState(false)
   // True for the main account, which can see reports. Null while checking.
   const [admin, setAdmin] = useState(null)
+  // True when the main account suspended them. They can read, and the database refuses the rest.
+  const [suspended, setSuspended] = useState(false)
   const router = useRouter()
 
   useEffect(() => {
@@ -34,6 +36,25 @@ export function AuthProvider({ children }) {
     })
     return () => subscription.unsubscribe()
   }, [router])
+
+  // A sign-in can disappear while a page is open, when it ends in another tab or the cookies are cleared. Without this
+  // the page still looks signed in while nothing they press works.
+  const [gone, setGone] = useState(false)
+  const here = !!user
+  useEffect(() => {
+    if (!here) return
+    let live = true
+    const check = async () => {
+      if (document.hidden) return
+      const { data, error } = await supabase.auth.getSession()
+      if (!live || error || data.session) return // An error can just mean no internet.
+      setUser(null); setGone(true); router.push('/login')
+    }
+    const timer = setInterval(check, 15e3)
+    const on = ['rm-check', 'focus'], stop = () => { live = false; clearInterval(timer); on.forEach(e => window.removeEventListener(e, check)); document.removeEventListener('visibilitychange', check) }
+    on.forEach(e => window.addEventListener(e, check)); document.addEventListener('visibilitychange', check)
+    return stop
+  }, [here, router])
 
   // Signed in, but this account has no profile yet. The navbar sends them to /welcome to finish.
   const [needsProfile, setNeedsProfile] = useState(false)
@@ -58,6 +79,7 @@ export function AuthProvider({ children }) {
       if (!p && !await accountExists()) return signOut()
       if (live) { setProfile(p); setNeedsProfile(!p) }
     }, e => console.error('Profile did not load:', e.message))
+    supabase.rpc('suspended').then(({ data }) => live && setSuspended(data === true))
     supabase.from('app_admins').select('user_id').eq('user_id', id).then(({ data }) => live && setAdmin(!!data?.length))
     supabase.from('quiz_answers').select('key').limit(1).then(({ error }) => live && setReady(!error))
     supabase.from('quiz_answers').select('key', { count: 'exact', head: true }).eq('user_id', id).eq('correct', true).then(({ count, error }) => live && setPoints(error ? null : (count ?? 0) * POINTS))
@@ -67,7 +89,7 @@ export function AuthProvider({ children }) {
   }, [id])
 
   return (
-    <AuthContext.Provider value={{ user, profile: user ? profile : null, loading, needsProfile: !!user && needsProfile, ready: user ? ready : false, points: user ? points : null, addPoints, refreshProfile, recovering, admin: user ? admin : false }}>
+    <AuthContext.Provider value={{ user, profile: user ? profile : null, loading, needsProfile: !!user && needsProfile, ready: user ? ready : false, points: user ? points : null, addPoints, refreshProfile, recovering, admin: user ? admin : false, suspended: !!user && suspended, gone: !user && gone }}>
       {user && locked ? <TwoStep /> : children}
     </AuthContext.Provider>
   )

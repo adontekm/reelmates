@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { useData } from '@/lib/useData'
 import { MOST_SEATS, chatOf, myGroups, planOuting } from '@/lib/db'
+import DatePicker from './DatePicker'
 import Showtimes from './Showtimes'
 import TheaterPicker, { savedTheater, theaterText } from './TheaterPicker'
 import { Chips, Dialog, Problem } from './ui'
@@ -43,9 +44,8 @@ export default function PlanForm({ movie, group: preset, onClose }) {
         <form onSubmit={submit}>
           <p className="fs">Which theater?</p>
           <TheaterPicker value={theater} onChange={t => { setTheater(t); setState({}) }} />
-          <label htmlFor="date">What time?</label>
           {theater && <Showtimes key={theater.id} movie={movie} theater={theater} value={form.date} onPick={d => set('date', d)} />}
-          <input id="date" type="datetime-local" required value={form.date} onChange={e => set('date', e.target.value)} />
+          <DatePicker id="date" label="When?" time value={form.date} min={local(new Date()).slice(0, 10)} onChange={d => set('date', d)} />
           <p className="fs">How many people, counting you?</p>
           <Chips options={SIZES.map(n => [n, n])} value={form.max} onChange={n => set('max', n)} />
           <p className="sub hint">Up to {MOST_SEATS}, so you can all sit together.</p>

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ticketFacts } from '@/lib/tickets'
 import { shareTicket } from '@/lib/ticketImage'
-import { nameOf } from '@/lib/groups'
+import { Name } from '@/context/OnlineContext'
 import { Avatar, Problem, Stars } from './ui'
 
 // `person` is only passed on your own tickets, and adds the share button.
@@ -30,7 +30,7 @@ export default function Ticket({ review: r, person }) {
 // A ticket in the poster wall, when someone you follow rates a movie.
 export const FriendTicket = ({ review: r }) => (
   <article className="tk-w">
-    <Link className="who" href={`/profile/${r.profiles?.username}`}><Avatar person={r.profiles} /><div>{nameOf(r.profiles)} saw this</div></Link>
+    <Link className="who" href={`/profile/${r.profiles?.username}`}><Avatar person={r.profiles} /><div><Name person={r.profiles} /> saw this</div></Link>
     <Ticket review={r} />
   </article>
 )

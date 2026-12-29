@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { signUp, usernameProblem } from '@/lib/auth'
 import CheckEmail from '@/components/CheckEmail'
-import { NAME } from '@/lib/brand'
+import { LINE, NAME } from '@/lib/brand'
 import { Problem } from '@/components/ui'
 
 export default function SignupPage() {
@@ -37,7 +37,7 @@ export default function SignupPage() {
   return (
     <div className="auth">
       <h1>Join {NAME}</h1>
-      <p className="sub" style={{ marginTop: 14 }}>Rate films, plan nights out and find your movie people.</p>
+      <p className="sub" style={{ marginTop: 14 }}>{LINE}</p>
       <form onSubmit={submit}>
         <label htmlFor="username">Username</label>
         <input maxLength={24} autoCapitalize="none" autoComplete="username" spellCheck={false} aria-describedby="free" {...field('username')} />

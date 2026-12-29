@@ -22,10 +22,10 @@ async function feed(user) {
   const [follows, blocks, reports] = await Promise.all([
     run(supabase.from('follows').select('following_id').eq('follower_id', user.id)),
     run(supabase.from('user_blocks').select('blocked_id').eq('blocker_id', user.id)).catch(() => []),
-    run(supabase.from('note_reports').select('review_id').eq('reporter_id', user.id)).catch(() => []),
+    run(supabase.from('reports').select('target').eq('kind', 'note').eq('reporter_id', user.id)).catch(() => []),
   ])
   const hidden = blocks.map(b => b.blocked_id)
-  const reported = reports.map(r => r.review_id)
+  const reported = reports.map(r => r.target)
   const ids = follows.map(f => f.following_id).filter(id => id !== user.id && !hidden.includes(id))
   const reviews = ids.length ? latest(await run(supabase.from('reviews').select(REVIEW).in('author_id', ids).order('created_at', { ascending: false }).limit(50))) : []
   return { follows: ids, hidden, reported, rated: reviews.map(r => (reported.includes(r.id) ? { ...r, note: null } : r)) }

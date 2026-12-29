@@ -1,6 +1,6 @@
 # Crew, first version
 
-Status: **plan written, waiting for Adonte's approval.** Nothing built.
+Status: **built on 2026-12-29 and tested on the practice copy.** Approved by Adonte, suspending included. The three `20261230…` database updates are applied to the real site.
 
 ## Why
 
@@ -29,16 +29,36 @@ Not in this version: private messages, rating people, payments, resumes, file up
 
 ## What the code had on 2026-12-29
 
-- No slur filter. Reviews and notes have a browser-only gibberish, link and spam check (`lib/realText.js`).
-- Report: chat messages and friend notes only. Block: from chat messages only, one way.
-- Unblock is only in a group's info window.
-- Reports page: take down or keep notes and messages. No way to suspend a person.
+- **Slurs:** no filter. Reviews and notes have a gibberish, link and spam check (`lib/realText.js`) that runs only in the browser. Names, bios, group names and chats have no text check.
+- **Report:** chat messages and friend notes only. Not reviews, memes, photos, profiles or outings.
+- **Block:** only from a chat message, one way. It hides their messages, notes and some reviews, and stops them following you, joining your outings and inviting you to groups. Their reviews still show on movie pages, and their profile still opens.
+- **Unblock:** only inside a shared group's info window.
+- **Reports page:** take down or keep notes and messages. No way to suspend a person.
+- **To reuse:** 14 film roles and cities on profiles, crew passes, group chat, and the hidden-chat pattern outings use.
+- 13 of the 25 accounts (24 are test bots) have a role, only 1 in Columbus.
 
 ## Build order
 
-1. **Report and block.** Report on reviews (with memes), profiles and project posts, all on the Reports page. Block from profiles, reviews and notes, hiding both people from each other. Blocked list with Unblock in Settings.
-2. **Slur filter**, enforced by the database: names, usernames, bios, cities, reviews, notes, chats, group names, project posts. Match whole words, catch swapped numbers and spacing, allow full movie titles. Message: "That has a slur in it. Change it and try again."
-3. **Crew**, as above. Past dates drop off. The poster can cancel; editing later.
-4. **Catchphrase** on sign-up and a new About page.
+1. **Report and block.** One Report and one Block, the same everywhere: reviews (with memes), notes, profiles, outings, project posts and every chat. Everything goes to the Reports page with a copy of what was said. A block hides both people from each other, enforced by the database, except that shared group chats keep both members and hide only the messages. Blocked list with Unblock in Settings.
+2. **Slur filter**, enforced by the database: names, usernames, bios, cities, reviews, notes, chats, group names, project posts. Match whole words, catch swapped numbers and spacing. Movie titles have their own fields and are never checked; a title typed in a review or message about that movie is allowed too. The list is stored where the browser can't read it. Message: "That has a slur in it. Change it and try again."
+3. **Crew.**
+   - Projects: your city first, others under "Other places". Past dates drop off.
+   - Post a project: title (60 characters), what it is (240), city, date, roles from the existing list, paid or unpaid. No pay amounts.
+   - "I'm in" asks for one of the roles needed. You can take it back.
+   - The poster sees who's in on the project itself, opens their pass, and says yes or no. A no is shown quietly as "Not this time".
+   - The chat is a `groups` row with `for_project` set, made on the first yes. Leave it out anywhere `for_outing` is left out. It opens from the project.
+   - The poster can cancel, which posts in the chat. Editing comes later.
+   - People: pick a role and a city, get crew passes. Only people who added a role show up.
+4. **Catchphrase** on sign-up (replacing "Rate films, plan nights out and find your movie people.") and a new About page.
 
-Open: should the Reports page be able to suspend an account? Recommended: yes.
+## Decided while building
+
+- The Reports page can suspend an account. A suspended person can sign in and read, but not post, message or join.
+- No map of people or projects. It would show roughly where people are, and look empty with few of them. Cities do the job.
+- Online dot beside names across the site: neon green when on, dull when not. Left off the Crew page. Private pages only show it to followers, it can be turned off in Settings, and nobody sees when someone was last on.
+- Whoever runs a group still sees a blocked person in that group, so nobody can block the owner and post unseen. Everyone else stops seeing them.
+- At most five open projects per person. A no is final for that project.
+
+## Later
+
+- Editing a project after it's posted.

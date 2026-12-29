@@ -21,7 +21,7 @@ export default function FollowButton({ me, person, state: start, onChange, onErr
       onChange?.(next)
     } catch (e) {
       setState(state)
-      onError?.(/row-level security/.test(e.message) ? `You can’t follow ${nameOf(person)} right now.` : e.message)
+      onError?.(e.code === '42501' ? `You can’t follow ${nameOf(person)} right now.` : e.message)
     } finally { setBusy(false) }
   }
   return <button type="button" className={`btn fb ${state === 'off' ? 'main' : 's'} ${small ? 'fb-s' : ''}`} disabled={busy} aria-label={`${label}, ${nameOf(person)}`} onClick={press}>{label}</button>

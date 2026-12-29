@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
+import { Name } from '@/context/OnlineContext'
+import Safety from './Safety'
 import Meme from './Meme'
 import { Avatar, Spoiler, Stars } from './ui'
 
@@ -35,10 +37,11 @@ export default function ReviewCard({ review: r, blue, onLikes }) {
       <div className="who">
         <Avatar person={r.profiles} />
         <div>
-          <Link href={`/profile/${r.profiles?.username}`}><b>{r.profiles?.full_name || r.profiles?.username}</b></Link> <Stars n={r.rating} />
+          <Link href={`/profile/${r.profiles?.username}`}><b><Name person={r.profiles} /></b></Link> <Stars n={r.rating} />
           <small><Link href={`/movie/${r.tmdb_id}`}>{r.movie_title}</Link>{r.seen_format && `, ${r.seen_format === 'At home' ? 'at home' : r.seen_format === 'Regular theater' ? 'in a theater' : `in ${r.seen_format}`}`}{r.rewatch && ', rewatch'}</small>
         </div>
         <button className="like" aria-pressed={liked} aria-label={`${liked ? 'Unlike' : 'Like'}, ${likes}`} disabled={!canLike} onClick={toggle}>{liked ? '♥' : '♡'} {likes}</button>
+        <Safety what="review" id={r.id} uid={r.author_id} person={r.profiles} />
       </div>
     </article>
   )

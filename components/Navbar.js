@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { NAME, SHOW_POINTS } from '@/lib/brand'
+import { waitingOnYou } from '@/lib/crew'
+import { useData } from '@/lib/useData'
 import { leave } from '@/lib/auth'
 import { Avatar, Img } from './ui'
 
@@ -52,10 +54,13 @@ function Account({ profile, path, admin }) {
 }
 
 export default function Navbar() {
-  const { user, profile, loading, needsProfile, ready, points, admin } = useAuth()
+  const { user, profile, loading, needsProfile, ready, points, admin, suspended } = useAuth()
   const path = usePathname()
   const router = useRouter()
   useEffect(() => { if (needsProfile && path !== '/welcome') router.replace('/welcome') }, [needsProfile, path, router])
+  const waiting = useData(profile ? `crew-${user.id}-${path}` : null, () => waitingOnYou(user))
+  const { reload } = waiting
+  useEffect(() => { window.addEventListener('rm-crew', reload); return () => window.removeEventListener('rm-crew', reload) }, [reload])
   const me = profile ? `/profile/${profile.username}` : user ? '/welcome' : '/login'
   // Outings are part of Groups, and a movie page is part of Search.
   const under = { '/groups': ['/groups', '/outings'], '/search': ['/search', '/movie'], [me]: [me, '/settings', '/reports'] }
@@ -67,7 +72,7 @@ export default function Navbar() {
     <>
       <header className="g">
         <Link className="logo" href="/">{NAME.toLowerCase()}</Link>
-        {links.map(([href, label]) => <Link key={label} className="nav" href={href} aria-current={here(href)}>{label}</Link>)}
+        {links.map(([href, label]) => <Link key={label} className="nav" href={href} aria-current={here(href)}>{label}{href === '/crew' && waiting.data > 0 && <i className="nav-n" aria-label={`${waiting.data} waiting for your answer`}>{waiting.data}</i>}</Link>)}
         <span className="sp" />
         <Link className="th sm" href="/search" aria-label="Search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7" /><path d="m16 16 5.5 5.5" /></svg>
@@ -86,6 +91,7 @@ export default function Navbar() {
       {ready === false && user && (
         <p className="setup">Chat, private groups, favorites and points turn on after the database update in <b>supabase/migrations</b> is run.</p>
       )}
+      {suspended && <p className="setup" role="status"><b>Your account is suspended.</b> You can look around, but you can’t post, message or join anything.</p>}
       <nav className="tabs" aria-label="Main">
         {tabs.map(([href, label]) => <Link key={label} href={href} aria-current={here(href)}>{label}</Link>)}
       </nav>

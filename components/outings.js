@@ -7,7 +7,9 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { chatOf, isGoing, run, toggleOuting } from '@/lib/db'
 import { fromRow, nightOf, showtimes } from '@/lib/movies'
-import { nameOf, people as count } from '@/lib/groups'
+import { people as count } from '@/lib/groups'
+import { Name } from '@/context/OnlineContext'
+import Safety from './Safety'
 import { Avatar, Avatars, Dialog, Poster, Problem } from './ui'
 
 const people = o => o.outing_attendees.map(a => a.profiles)
@@ -46,10 +48,11 @@ function JoinDialog({ outing: o, onClose, onChange }) {
         <div>
           <p><b>{nightOf(o.outing_date)}</b><br />{o.theater}</p>
           <p className="fs">{count(names.length)} going</p>
-          <ul>{o.outing_attendees.map(a => <li key={a.user_id}><Link href={`/profile/${a.profiles?.username}`}><Avatar person={a.profiles} />{nameOf(a.profiles)}{a.user_id === o.creator_id && <small>planned it</small>}</Link></li>)}</ul>
+          <ul>{o.outing_attendees.map(a => <li key={a.user_id}><Link href={`/profile/${a.profiles?.username}`}><Avatar person={a.profiles} /><Name person={a.profiles} />{a.user_id === o.creator_id && <small>planned it</small>}</Link></li>)}</ul>
           <p className="sub">You’ll join their chat, so you can sort out seats and where to meet. Everyone buys their own ticket. We’ll ask you to confirm two days before.</p>
           <Problem>{state.error}</Problem>
           <button className="btn main" disabled={state.busy} onClick={go}>I’m going</button>
+          <Safety label="Report or block" what="outing" id={o.id} uid={o.creator_id} person={o.profiles} />
         </div>
       </div>
     </Dialog>
@@ -80,7 +83,7 @@ export function DropOut({ outing: o, onChange }) {
   const mine = o.creator_id === user.id
   async function go() {
     setState({ busy: true, ask: true })
-    try { await (mine ? run(supabase.rpc('cancel_outing', { oid: o.id })) : toggleOuting(o, user)); onChange() } catch (e) { setState({ error: e.message }) }
+    try { await (mine ? run(supabase.rpc('cancel_outing', { oid: o.id })) : toggleOuting(o, user)); onChange(); setState({}) } catch (e) { setState({ error: e.message }) }
   }
   if (!state.ask) return <><button className="lnk" onClick={() => setState({ ask: true })}>{mine ? 'Cancel this outing' : 'Can’t make it'}</button><Problem>{state.error}</Problem></>
   return <span className="dr">{mine ? 'Cancel it for everyone? The chat gets a message.' : 'Give up your seat? You’ll leave the chat too.'} <button className="lnk" disabled={state.busy} onClick={go}>Yes</button> <button className="lnk" onClick={() => setState({})}>No</button></span>

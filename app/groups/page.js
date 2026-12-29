@@ -84,7 +84,7 @@ export default function GroupsPage() {
 
   if (!loading && !user) return <><GroupsHead on="/groups" /><div className="g"><p className="sub" style={{ marginBottom: 16 }}>Chat with friends and plan nights at the movies.</p><Link className="btn" href="/login">Log in to see groups</Link></div></>
   if (page.loading) return <Loading />
-  const { mine = [], others = [], asked = new Set(), next, nights = [], invited = [] } = page.data ?? {}
+  const { mine = [], others = [], asked = new Set(), next, nights = [], projects = [], invited = [] } = page.data ?? {}
   // Private groups are for people with the link, so they only show here once you've asked to join.
   // Groups that share your genres come first.
   const taste = genresOf(user)
@@ -115,6 +115,10 @@ export default function GroupsPage() {
         ))}
         {page.data && <NextOut outing={next} groups={[...mine, ...nights]} onChange={page.reload} />}
         {mine.length ? <nav className="gts" aria-label="Your groups">{mine.map(g => <GroupTile key={g.id} group={g} me={user.id} />)}</nav> : <p className="sub" style={{ marginTop: 20 }}>Start a group with your friends, or join one below.</p>}
+        {projects.length > 0 && <>
+          <h2>Project chats</h2>
+          <nav className="gts" aria-label="Project chats">{projects.map(g => <GroupTile key={g.id} group={g} me={user.id} />)}</nav>
+        </>}
         {nights.length > 0 && <>
           <h2>Outing chats</h2>
           <nav className="gts" aria-label="Outing chats">{nights.map(g => <GroupTile key={g.id} group={g} me={user.id} />)}</nav>

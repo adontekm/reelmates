@@ -7,6 +7,9 @@ import { supabase } from '@/lib/supabase'
 import { run } from '@/lib/db'
 import { nameOf, people } from '@/lib/groups'
 import { nightOf } from '@/lib/movies'
+import { Name } from '@/context/OnlineContext'
+import { dayOf, notIn } from '@/lib/crew'
+import Safety from './Safety'
 import MoviePanel from './MoviePanel'
 import { DropOut } from './outings'
 import { Avatar, Dialog, Problem } from './ui'
@@ -17,7 +20,7 @@ const heirs = (a, b) => b.co_owner - a.co_owner || (a.joined_at ?? '').localeCom
 // Everything about a group that isn't the conversation. Opens from the name at the top. The database checks every
 // one of these too, so hiding a button here is only to keep things tidy.
 export default function GroupInfo({ data, user, films, act, invite, note, onClose }) {
-  const { group, admin, owner, blocked, out = [], outing } = data
+  const { group, admin, owner, out = [], outing, project } = data
   const router = useRouter()
   const [name, setName] = useState(null) // text while it's being changed
   const [open, setOpen] = useState(null) // the person whose choices are showing
@@ -43,13 +46,13 @@ export default function GroupInfo({ data, user, films, act, invite, note, onClos
       {owner && <button className="btn s" onClick={() => done(call('set_group_role', { uid, role: m.co_owner ? 'member' : 'co-owner' }))}>{m.co_owner ? 'Stop being co-owner' : 'Make co-owner'}</button>}
       {owner && <button className="btn s" onClick={() => setSure('owner')}>Make owner</button>}
       <button className="btn s" onClick={() => done(act(() => run(members.delete().eq('group_id', group.id).eq('user_id', uid))))}>Remove</button>
-      {!outing && <button className="btn s" onClick={() => setSure('block')}>Block</button>}
+      {!outing && !project && <button className="btn s" onClick={() => setSure('block')}>Block from group</button>}
     </>
   }
 
   return (
     <Dialog title={group.name} onClose={onClose}>
-      {outing ? <p className="sub">{nightOf(outing.outing_date)}, {outing.theater}</p> : <>
+      {outing ? <p className="sub">{nightOf(outing.outing_date)}, {outing.theater}</p> : project ? <p className="sub">{dayOf(project.happens_on)} in {project.city}</p> : <>
         {group.description && <p className="sub">{group.description}</p>}
         {admin && (name === null
           ? <button className="lnk" onClick={() => setName(group.name)}>Change the name</button>
@@ -60,14 +63,13 @@ export default function GroupInfo({ data, user, films, act, invite, note, onClos
       <h3 className="ih">{people(all.length)}</h3>
       <ul className="gm">
         {all.map(m => {
-          const role = outing ? (m.user_id === group.admin_id ? 'Planned it' : '') : ['Owner', 'Co-owner', ''][rank(m)]
+          const role = outing ? (m.user_id === group.admin_id ? 'Planned it' : '') : project ? (m.user_id === group.admin_id ? 'Posted it' : '') : ['Owner', 'Co-owner', ''][rank(m)]
           const sureThing = outing?.outing_attendees.some(a => a.user_id === m.user_id && a.confirmed_at) && 'Confirmed'
           const can = m.user_id !== user.id && (owner || (admin && rank(m) === 2))
           return (
             <li key={m.user_id}>
               <div>
-                <Link href={`/profile/${m.profiles?.username}`}><Avatar person={m.profiles} /><span><b>{nameOf(m.profiles)}{m.user_id === user.id && ' (you)'}</b><small>{[role, sureThing].filter(Boolean).join(', ') || `@${m.profiles?.username}`}</small></span></Link>
-                {blocked.includes(m.user_id) && <button className="btn s" onClick={() => act(() => run(supabase.from('user_blocks').delete().eq('blocker_id', user.id).eq('blocked_id', m.user_id)))}>Unblock</button>}
+                <Link href={`/profile/${m.profiles?.username}`}><Avatar person={m.profiles} /><span><b><Name person={m.profiles} />{m.user_id === user.id && ' (you)'}</b><small>{[role, sureThing].filter(Boolean).join(', ') || `@${m.profiles?.username}`}</small></span></Link>
                 {can && <button className="gm-m" aria-expanded={open === m.user_id} aria-label={`Choices for ${nameOf(m.profiles)}`} onClick={() => { setOpen(open === m.user_id ? null : m.user_id); setSure(null) }}>⋯</button>}
               </div>
               {can && open === m.user_id && <div className="gm-c">{Choices(m)}</div>}
@@ -80,11 +82,13 @@ export default function GroupInfo({ data, user, films, act, invite, note, onClos
         <ul className="gm">{out.map(p => <li key={p.id}><div><Link href={`/profile/${p.username}`}><Avatar person={p} /><span><b>{nameOf(p)}</b></span></Link><button className="btn s" onClick={() => act(() => run(supabase.from('group_blocks').delete().eq('group_id', group.id).eq('user_id', p.id)))}>Unblock</button></div></li>)}</ul>
       </>}
       {/* Small screens have no room for the panel beside the chat, so it sits in here instead. */}
-      {!outing && <div className="vp-in"><MoviePanel group={group.id} members={group.group_members} messages={data.messages} films={films} me={user.id} /></div>}
+      {!outing && !project && <div className="vp-in"><MoviePanel group={group.id} members={group.group_members} messages={data.messages} films={films} me={user.id} /></div>}
       {outing ? !outing.cancelled_at && <DropOut outing={outing} onChange={() => router.push('/groups')} />
+        : project ? (project.creator_id === user.id ? <Link className="btn s" href="/crew">Manage it in Crew</Link>
+          : sure === 'leave' ? <div className="gm-q"><p>Leave the crew? You’ll leave the chat too.</p><div className="acts"><button className="btn" onClick={async () => { if (await act(() => notIn(project.id))) router.push('/crew') }}>Yes, leave</button><button className="btn s" onClick={() => setSure(null)}>Stay</button></div></div> : <button className="btn s" onClick={() => setSure('leave')}>Leave the crew</button>)
         : sure === 'leave' ? <div className="gm-q"><p>Leave {group.name}?{owner && next && ` ${nameOf(next.profiles)} becomes the owner.`}</p><div className="acts"><button className="btn" onClick={async () => { if (await act(() => run(members.delete().eq('group_id', group.id).eq('user_id', user.id)))) router.push('/groups') }}>Yes, leave</button><button className="btn s" onClick={() => setSure(null)}>Stay</button></div></div>
         : sure === 'delete' ? <div className="gm-q"><p>Delete {group.name} for everyone? The chat and any outings planned in it are gone for good.</p><div className="acts"><button className="btn" onClick={async () => { if (await call('delete_group')) router.push('/groups') }}>Delete it</button><button className="btn s" onClick={() => setSure(null)}>Keep it</button></div></div>
-        : <div className="acts">{others.length > 0 && <button className="btn s" onClick={() => setSure('leave')}>Leave group</button>}{owner && <button className="lnk" onClick={() => setSure('delete')}>Delete group</button>}</div>}
+        : <div className="acts">{others.length > 0 && <button className="btn s" onClick={() => setSure('leave')}>Leave group</button>}{owner && <button className="lnk" onClick={() => setSure('delete')}>Delete group</button>}{!owner && <Safety label="Report this group" what="group" id={group.id} />}</div>}
     </Dialog>
   )
 }

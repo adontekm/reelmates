@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext'
 import { run } from '@/lib/db'
 import { nameOf } from '@/lib/groups'
 import { useData } from '@/lib/useData'
+import { Name } from '@/context/OnlineContext'
 import FollowButton from './FollowButton'
 import { Avatar, Dialog, Img, Loading, Problem } from './ui'
 
@@ -58,7 +59,7 @@ export default function FollowList({ person, kind, onClose, onChange }) {
     <li key={p.id} style={{ '--n': Math.min(i, 12) }}>
       <Link href={`/profile/${p.username}`} onClick={onClose}>
         <Avatar person={p} />
-        <span><b>{nameOf(p)}</b><small>{about(p, loves)}</small></span>
+        <span><b><Name person={p} /></b><small>{about(p, loves)}</small></span>
         <span className="fan" aria-hidden="true">{(p.favorites ?? []).slice(0, 3).map(f => <span className="po" key={f.id}><Img path={f.poster} size="w185" /></span>)}</span>
       </Link>
       {buttons ?? (p.id !== user.id && <span className="fl-b">

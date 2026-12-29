@@ -8,11 +8,13 @@ import { changeEmail, checkPassword, deleteAccount, enterCode, setPassword, star
 import { useData } from '@/lib/useData'
 import { run } from '@/lib/db'
 import { supabase } from '@/lib/supabase'
+import { nameOf } from '@/lib/groups'
+import { myBlocks, unblock } from '@/lib/safety'
 import Favorites from '@/components/Favorites'
 import GenreForm from '@/components/GenreForm'
 import ProfileForm from '@/components/ProfileForm'
 import { CodeField } from '@/components/TwoStep'
-import { Loading, Problem } from '@/components/ui'
+import { Avatar, Loading, Problem } from '@/components/ui'
 
 const Row = ({ title, value, children, open }) => (
   <details name="settings" open={open}><summary><b>{title}</b><span>{value}</span></summary><div>{children}</div></details>
@@ -80,6 +82,34 @@ function Privacy({ user, profile, refreshProfile }) {
   )
 }
 
+// The green dot by your name.
+function Online({ user }) {
+  const row = useData(`online-${user.id}`, () => run(supabase.from('presence').select('hidden').eq('user_id', user.id).maybeSingle()))
+  const [state, setState] = useState({})
+  const on = state.on ?? !row.data?.hidden
+  async function flip(e) {
+    const yes = e.target.checked
+    setState({ on: yes, busy: true })
+    try { await run(supabase.rpc('show_online', { yes })); setState({ on: yes }); window.dispatchEvent(new Event('rm-online')) } catch (err) { setState({ on: !yes, error: err.message }) }
+  }
+  return <>
+    <label className="swi"><span><b>Show when I’m online</b></span><input type="checkbox" role="switch" checked={on} disabled={row.loading || state.busy} onChange={flip} /></label>
+    <p className="sub">Puts a green dot by your name while you’re here. Nobody can see when you were last on.</p>
+    <Problem>{state.error}</Problem>
+  </>
+}
+
+function Blocked({ user }) {
+  const list = useData(`blocked-${user.id}`, myBlocks)
+  const [error, setError] = useState('')
+  async function undo(p) { try { setError(''); await unblock(user.id, p.id); list.reload() } catch (e) { setError(e.message) } }
+  return <>
+    <h3 className="ih">People you blocked</h3>
+    <Problem>{error || list.error}</Problem>
+    {list.data?.length ? <ul className="gm">{list.data.map(p => <li key={p.id}><div><Avatar person={p} /><span style={{ flex: 1 }}><b>{nameOf(p)}</b><small>@{p.username}</small></span><button className="btn s bl-u" onClick={() => undo(p)}>Unblock</button></div></li>)}</ul> : !list.loading && <p className="sub">Nobody. You can block someone from their page or anything they post.</p>}
+  </>
+}
+
 export default function SettingsPage() {
   const { user, profile, loading, refreshProfile } = useAuth()
   const router = useRouter()
@@ -95,7 +125,7 @@ export default function SettingsPage() {
       </Row>
       <Row title="Genres" value={profile.genres?.join(', ')}><GenreForm /></Row>
       <Row title="Four favorites" value={`${profile.favorites?.length ?? 0} of 4`}><Favorites profile={profile} own /></Row>
-      <Row title="Privacy" value={profile.is_private ? 'Private' : 'Open'}><Privacy user={user} profile={profile} refreshProfile={refreshProfile} /></Row>
+      <Row title="Privacy" value={profile.is_private ? 'Private' : 'Open'}><Privacy user={user} profile={profile} refreshProfile={refreshProfile} /><Online user={user} /><Blocked user={user} /></Row>
       <Row title="Email" value={user.email}>
         <Form button="Change email" save={async f => { await checkPassword(user.email, f.password); await changeEmail(f.email); return `Check ${f.email} and ${user.email}, and tap the link in each. Your email changes after that.` }}>
           <label>New email<input name="email" type="email" required autoComplete="email" /></label><Password />

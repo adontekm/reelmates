@@ -1,8 +1,10 @@
 import { Dela_Gothic_One, Familjen_Grotesk, Nanum_Pen_Script, Sofia_Sans_Extra_Condensed } from 'next/font/google'
 import './globals.css'
 import { AuthProvider } from '@/context/AuthContext'
+import { OnlineProvider } from '@/context/OnlineContext'
 import Navbar from '@/components/Navbar'
-import { NAME } from '@/lib/brand'
+import Link from 'next/link'
+import { LINE, NAME } from '@/lib/brand'
 
 const font = Familjen_Grotesk({ subsets: ['latin'], variable: '--font' })
 // The tall, narrow lettering of a poster's credit block.
@@ -13,7 +15,7 @@ const pen = Nanum_Pen_Script({ weight: '400', subsets: ['latin'], variable: '--p
 
 export const metadata = {
   title: NAME,
-  description: 'Rate films, plan nights at the movies and find your movie people.',
+  description: LINE,
 }
 
 // Runs before the page paints, so the saved theme never flashes.
@@ -25,9 +27,11 @@ export default function RootLayout({ children }) {
       <head><script dangerouslySetInnerHTML={{ __html: theme }} /></head>
       <body>
         <AuthProvider>
+          <OnlineProvider>
           <Navbar />
           <main>{children}</main>
-          <footer className="note g">Movie data and images from TMDB. {NAME} is not endorsed or certified by TMDB.</footer>
+          <footer className="note g">Movie data and images from TMDB. {NAME} is not endorsed or certified by TMDB. <Link className="lnk" href="/about">About {NAME}</Link></footer>
+          </OnlineProvider>
         </AuthProvider>
       </body>
     </html>
