@@ -11,9 +11,9 @@ const moveMonth = (day, by) => { const d = from(day), last = new Date(d.getFullY
 const KEYS = { ArrowLeft: d => move(d, -1), ArrowRight: d => move(d, 1), ArrowUp: d => move(d, -7), ArrowDown: d => move(d, 7), PageUp: d => moveMonth(d, -1), PageDown: d => moveMonth(d, 1) }
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-// The site's own calendar, for every date. The value is '2027-01-16', or '2027-01-16T19:00' with `time`.
+// The site's own calendar, for every date. The value is '2027-01-16', or '2027-01-16T19:00' with `time`. `optional` adds a way to clear it.
 // It opens under the field instead of floating, so a window never cuts it off.
-export default function DatePicker({ id, label, value, onChange, min, max, time }) {
+export default function DatePicker({ id, label, value, onChange, min, max, time, optional }) {
   const [open, setOpen] = useState(false)
   const [day, clock = '19:00'] = value ? value.split('T') : ['']
   const now = iso(new Date())
@@ -51,6 +51,7 @@ export default function DatePicker({ id, label, value, onChange, min, max, time 
       {open && (
         <div className="dp-p" ref={panel} role="group" aria-label="Calendar" onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() } }}>
           <div className="dp-h">
+            {optional && day && <button type="button" className="lnk dp-c" onClick={() => { onChange(''); close() }}>Clear</button>}
             <b aria-live="polite">{first.toLocaleDateString([], { month: 'long' })} <span>{first.getFullYear()}</span></b>
             <button type="button" aria-label="Month before" disabled={!!min && at.slice(0, 7) <= min.slice(0, 7)} onClick={() => setAt(clamp(moveMonth(at, -1)))}>‹</button>
             <button type="button" aria-label="Next month" disabled={!!max && at.slice(0, 7) >= max.slice(0, 7)} onClick={() => setAt(clamp(moveMonth(at, 1)))}>›</button>

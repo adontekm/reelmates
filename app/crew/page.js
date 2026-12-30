@@ -9,7 +9,8 @@ import { sameCity } from '@/lib/db'
 import { nameOf } from '@/lib/groups'
 import { ROLES } from '@/lib/people'
 import { useData } from '@/lib/useData'
-import { PostProject, Slates } from '@/components/Projects'
+import PostProject from '@/components/PostProject'
+import { Slates } from '@/components/Projects'
 import { Avatar, Loading, Problem } from '@/components/ui'
 
 const cityOf = text => (text ?? '').split(',')[0].trim()
@@ -22,11 +23,11 @@ function Projects({ user, city, list }) {
   return (
     <>
       <Problem>{list.error}</Problem>
-      {yours.length > 0 && <><h2>Yours</h2><Slates projects={yours} onChange={list.reload} /></>}
+      {yours.length > 0 && <><h2>Yours</h2><Slates projects={yours} /></>}
       {city && <h2>In {city}</h2>}
-      {city ? (near.length ? <Slates projects={near} onChange={list.reload} /> : <p className="sub">{yours.some(p => sameCity(p, city)) ? 'Nothing else here yet.' : `Nothing in ${city} yet. Post the first one.`}</p>)
+      {city ? (near.length ? <Slates projects={near} /> : <p className="sub">{yours.some(p => sameCity(p, city)) ? 'Nothing else here yet.' : `Nothing in ${city} yet. Post the first one.`}</p>)
         : user && <p className="sub" style={{ marginBottom: 20 }}><Link className="lnk" href="/settings">Add your city</Link> to see projects near you first.</p>}
-      {far.length > 0 && <>{(city || yours.length > 0) && <h2>Other places</h2>}<Slates projects={far} onChange={list.reload} /></>}
+      {far.length > 0 && <>{(city || yours.length > 0) && <h2>Other places</h2>}<Slates projects={far} /></>}
       {!city && !all.length && !list.error && <p>No projects yet. Post the first one.</p>}
     </>
   )
@@ -77,7 +78,7 @@ export default function CrewPage() {
       </div>
       <div className="cs crw-v" role="group" aria-label="Crew">{[['projects', 'Projects'], ['people', 'People']].map(([k, label]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>{label}</button>)}</div>
       {view === 'projects' ? <Projects user={user} city={city} list={list} /> : <People key={city} user={user} profile={profile} city={city} />}
-      {posting && <PostProject onClose={() => setPosting(false)} onPosted={() => { setView('projects'); list.reload() }} />}
+      {posting && <PostProject onClose={() => setPosting(false)} onSaved={id => router.push(`/crew/${id}`)} />}
     </div>
   )
 }

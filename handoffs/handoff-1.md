@@ -3,6 +3,16 @@
 Newest first. One entry per session, updated before every push. Keep each one short: what was asked, done, decided, not finished. Plain words, no keys or passwords.
 When this file passes about 250 lines, start `handoff-2.md` and point `HANDOFF.md` to it. Never rewrite old entries.
 
+## 2026-12-29, Mac Mini: Adonte's first notes on Crew
+
+- **Asked:** a far more detailed project form (time frame, details per role, PDF uploads), rounder corners, a sleeker online dot, and no dot on a movie's own reviews.
+- **Done:** smaller dot with a soft glow, gray when off. It shows in the "Keep reading" wall but not on a movie's reviews. Rounder corners in windows and forms.
+- **Built after Adonte approved the plan:** the three-step project form, a page for each project, private script pages, audition videos inside the app, editing a project, marking roles filled, and reports for videos and scripts.
+- **Decided:** script pages open only after a yes, with a few lines on each acting role for everyone else. Age range for actors only; anyone can choose to share their own age. No meals, travel or credit boxes. Under 18, a parent or guardian sends it.
+- **Checked:** 255 database checks, and the whole flow in the browser with made-up people.
+- **Database:** `20261231000000_crew_roles_and_videos.sql` is applied, and its functions match the file.
+- **Not tried:** a real phone video, or two real people.
+
 ## 2026-12-29, Mac Mini: Crew built
 
 - **Asked:** build the Crew plan, suspending included. Add an online dot by names across the app. A map was floated, with doubts about privacy.

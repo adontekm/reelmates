@@ -8,7 +8,7 @@ import { run } from '@/lib/db'
 import { nameOf, people } from '@/lib/groups'
 import { nightOf } from '@/lib/movies'
 import { Name } from '@/context/OnlineContext'
-import { dayOf, notIn } from '@/lib/crew'
+import { notIn, whenOf } from '@/lib/crew'
 import Safety from './Safety'
 import MoviePanel from './MoviePanel'
 import { DropOut } from './outings'
@@ -52,7 +52,7 @@ export default function GroupInfo({ data, user, films, act, invite, note, onClos
 
   return (
     <Dialog title={group.name} onClose={onClose}>
-      {outing ? <p className="sub">{nightOf(outing.outing_date)}, {outing.theater}</p> : project ? <p className="sub">{dayOf(project.happens_on)} in {project.city}</p> : <>
+      {outing ? <p className="sub">{nightOf(outing.outing_date)}, {outing.theater}</p> : project ? <p className="sub">{whenOf(project)} in {project.city}</p> : <>
         {group.description && <p className="sub">{group.description}</p>}
         {admin && (name === null
           ? <button className="lnk" onClick={() => setName(group.name)}>Change the name</button>
@@ -84,7 +84,7 @@ export default function GroupInfo({ data, user, films, act, invite, note, onClos
       {/* Small screens have no room for the panel beside the chat, so it sits in here instead. */}
       {!outing && !project && <div className="vp-in"><MoviePanel group={group.id} members={group.group_members} messages={data.messages} films={films} me={user.id} /></div>}
       {outing ? !outing.cancelled_at && <DropOut outing={outing} onChange={() => router.push('/groups')} />
-        : project ? (project.creator_id === user.id ? <Link className="btn s" href="/crew">Manage it in Crew</Link>
+        : project ? (project.creator_id === user.id ? <Link className="btn s" href={`/crew/${project.id}`}>Manage it in Crew</Link>
           : sure === 'leave' ? <div className="gm-q"><p>Leave the crew? You’ll leave the chat too.</p><div className="acts"><button className="btn" onClick={async () => { if (await act(() => notIn(project.id))) router.push('/crew') }}>Yes, leave</button><button className="btn s" onClick={() => setSure(null)}>Stay</button></div></div> : <button className="btn s" onClick={() => setSure('leave')}>Leave the crew</button>)
         : sure === 'leave' ? <div className="gm-q"><p>Leave {group.name}?{owner && next && ` ${nameOf(next.profiles)} becomes the owner.`}</p><div className="acts"><button className="btn" onClick={async () => { if (await act(() => run(members.delete().eq('group_id', group.id).eq('user_id', user.id)))) router.push('/groups') }}>Yes, leave</button><button className="btn s" onClick={() => setSure(null)}>Stay</button></div></div>
         : sure === 'delete' ? <div className="gm-q"><p>Delete {group.name} for everyone? The chat and any outings planned in it are gone for good.</p><div className="acts"><button className="btn" onClick={async () => { if (await call('delete_group')) router.push('/groups') }}>Delete it</button><button className="btn s" onClick={() => setSure(null)}>Keep it</button></div></div>

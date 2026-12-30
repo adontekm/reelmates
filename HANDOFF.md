@@ -6,7 +6,7 @@ Last updated: 2026-12-29. Branch: `redesign/poster-wall` (`main` is still the or
 
 ## Next
 
-1. Adonte logs in again and retries posting a project, opening an outing's chat, blocking and the online dot. The first try failed because the sign-in was gone (see the history file).
+1. Adonte tries it: post a project with roles, a PDF and an ask for a video. Then a second person says "I'm in" with a real phone video.
 
 No new movie features until Crew works with real people.
 
@@ -24,7 +24,7 @@ No new movie features until Crew works with real people.
 
 ## Database
 
-Every file in `supabase/migrations/` up to `20261230020000_crew_projects.sql` is applied (the last three on 2026-12-29). Never run `supabase/reset_everything.sql` or `supabase/test_data/start_over_with_bots.sql`; they wipe data. The database holds Adonte's account plus 24 test bots.
+Every file in `supabase/migrations/` up to `20261231000000_crew_roles_and_videos.sql` is applied (the last four on 2026-12-29). Never run `supabase/reset_everything.sql` or `supabase/test_data/start_over_with_bots.sql`; they wipe data. The database holds Adonte's account plus 24 test bots.
 
 ## Built
 
@@ -33,7 +33,7 @@ Every file in `supabase/migrations/` up to `20261230020000_crew_projects.sql` is
 - Profiles ("crew pass"), private pages, follow requests, yearly ticket tiers, monthly titles.
 - Review wall with memes, spoiler blur, viewing formats.
 - Groups with chat, owners and co-owners, invites, weekly movie vote. Outings with their own chat.
-- Crew: project posts, "I'm in", a chat per project, people by role and city.
+- Crew: project posts with a time frame and details per role, a page per project, "I'm in" with a note, link, age and audition video, script pages only the crew can open, a chat per project, people by role and city.
 - Report or block everywhere, suspending, slur filter, online dot, About page.
 - Account settings, 2-step sign-in, password reset.
 - Trivia, points, ranks and leaderboard are hidden; the code is kept.
@@ -56,6 +56,8 @@ Every file in `supabase/migrations/` up to `20261230020000_crew_projects.sql` is
 
 ## Watch out for
 
+- Audition videos and scripts are in private storage folders. The free Supabase plan holds 1 GB in all and 50 MB a file, so new ones are refused past about 700 MB.
+- Projects are saved only through `save_project()`, never a direct insert.
 - An outing's chat is a row in `groups` with `for_outing` set, and a project's chat has `for_project` set. Leave both out anywhere that lists groups.
 - Short class names in `app/globals.css` clash easily. Search for a name before using it.
 - After changing `app/globals.css`, check the running app shows it; restart the dev server if not.
@@ -68,5 +70,5 @@ Every file in `supabase/migrations/` up to `20261230020000_crew_projects.sql` is
 
 - `lib/server/`: movie data, Movie night, theaters, showtimes (server only).
 - `lib/db.js`: Supabase calls. `lib/brand.js`: the visible name.
-- `components/`: `DatePicker.js` (use it for every date), `Safety.js` (report or block), `Projects.js`, `Chat.js`, `MoviePanel.js`, `ui.js` (shared pieces).
+- `components/`: `DatePicker.js` (use it for every date), `Safety.js` (report or block), `Projects.js` (cards), `PostProject.js` (the form), `ImIn.js` (I'm in and the video player), `Chat.js`, `MoviePanel.js`, `ui.js` (shared pieces).
 - `scripts/build-films.mjs`: refreshes Movie night's film list, about monthly.

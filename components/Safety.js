@@ -6,7 +6,7 @@ import { nameOf } from '@/lib/groups'
 import { WHYS, block, report } from '@/lib/safety'
 import { Chips, Dialog, Problem } from './ui'
 
-const THING = { review: 'review', note: 'note', profile: 'page', message: 'message', outing: 'outing', group: 'group', project: 'project' }
+const THING = { review: 'review', note: 'note', profile: 'page', message: 'message', outing: 'outing', group: 'group', project: 'project', audition: 'video or note', script: 'script' }
 
 // Report something, or block whoever made it. The same everywhere on the site.
 export function SafetyDialog({ what, id, uid, person, onClose, onReported }) {

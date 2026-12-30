@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { REVIEW, latest, run } from '@/lib/db'
 import { fromRow } from '@/lib/movies'
+import { nameOf } from '@/lib/groups'
 import { Name } from '@/context/OnlineContext'
 import Safety from './Safety'
 import Meme from './Meme'
@@ -15,7 +16,7 @@ const BLOCK = 5 // reviews in one block of the wall: one big, four small
 const LONG = { big: 260, small: 130 } // longer than this gets a Read more
 const PAGE = 40
 
-function Quote({ review: r, big, still: scene, film }) {
+function Quote({ review: r, big, still: scene, film, dots }) {
   const still = scene && !r.meme // Their picture is the picture.
   const { likes, liked, toggle, canLike } = useLike(r)
   const [open, setOpen] = useState(false)
@@ -35,7 +36,7 @@ function Quote({ review: r, big, still: scene, film }) {
       </div>
       <div className="who">
         <Avatar person={r.profiles} />
-        <div><Link href={`/profile/${r.profiles?.username}`}><b><Name person={r.profiles} /></b></Link>{film && <small><Link href={`/movie/${movie.id}`}>{movie.title}</Link></small>}</div>
+        <div><Link href={`/profile/${r.profiles?.username}`}><b>{dots ? <Name person={r.profiles} /> : nameOf(r.profiles)}</b></Link>{film && <small><Link href={`/movie/${movie.id}`}>{movie.title}</Link></small>}</div>
         <button className="like" aria-pressed={liked} aria-label={`${liked ? 'Unlike' : 'Like'}, ${likes}`} disabled={!canLike} onClick={toggle}>{liked ? '♥' : '♡'} {likes}</button>
         <Safety what="review" id={r.id} uid={r.author_id} person={r.profiles} />
       </div>
@@ -44,7 +45,8 @@ function Quote({ review: r, big, still: scene, film }) {
 }
 
 // Reviews as a wall. `films` adds which movie each one is about. `still` puts a scene behind the big ones.
-function Blocks({ reviews, films, still, from = 0 }) {
+// `dots` shows who's online. Only the Keep reading wall does, since that one is for finding people.
+function Blocks({ reviews, films, still, dots, from = 0 }) {
   const blocks = []
   for (let i = 0; i < reviews.length; i += BLOCK) {
     const five = reviews.slice(i, i + BLOCK), pic = five.find(r => r.meme)
@@ -52,7 +54,7 @@ function Blocks({ reviews, films, still, from = 0 }) {
   }
   return blocks.map((b, n) => (
     <div key={b[0].id} className={`rws w${b.length} ${(n + from) % 2 ? 'flip' : ''}`}>
-      {b.map((r, i) => <Quote key={r.id} review={r} big={i === 0} still={still === 'all' || (still === 'first' && n === 0)} film={films} />)}
+      {b.map((r, i) => <Quote key={r.id} review={r} big={i === 0} still={still === 'all' || (still === 'first' && n === 0)} film={films} dots={dots} />)}
     </div>
   ))
 }
@@ -104,7 +106,7 @@ function MoreReviews({ skip, me }) {
   return (
     <section aria-label="Reviews of other movies">
       {shown.length > 0 && <><h2>Keep reading</h2><p className="sub">What people are saying about everything else.</p></>}
-      <Blocks reviews={shown} films still="all" />
+      <Blocks reviews={shown} films dots still="all" />
       <div ref={end}>
         <Problem>{state.error}</Problem>
         {state.error ? <button className="btn s" onClick={() => setState(s => ({ ...s, error: null }))}>Try again</button> : !state.done ? <p className="load" role="status">Loading more</p> : shown.length > 0 && <p className="sub" style={{ paddingBlock: 24 }}>That’s every review so far.</p>}

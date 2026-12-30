@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/context/AuthContext'
 import { useData } from '@/lib/useData'
 import { answerInvite, joinGroup, loadGroups, markSeen, nameOf, people, rememberInvite } from '@/lib/groups'
-import { dayOf } from '@/lib/crew'
+import { whenOf } from '@/lib/crew'
 import { OUTING, run } from '@/lib/db'
 import { api, fromRow, nightOf } from '@/lib/movies'
 import Chat from '@/components/Chat'
@@ -116,7 +116,7 @@ export default function GroupPage({ params }) {
           {group && (member ? <button onClick={() => { setNote({}); setInfo(true) }}><Faces group={group} me={user.id} /><b>{group.name} <i aria-hidden="true">›</i></b></button> : <span><b>{group.name}</b></span>)}
         </div>
         {outing && <Plan outing={outing} reload={reload} />}
-        {project && <div className="im-o pj"><p><b>{project.cancelled_at ? 'This project was cancelled' : `${dayOf(project.happens_on)} in ${project.city.split(',')[0]}`}</b>{project.about}</p><Link className="btn" href="/crew">See the project</Link></div>}
+        {project && <div className="im-o pj"><p><b>{project.cancelled_at ? 'This project was cancelled' : `${whenOf(project)} in ${project.city.split(',')[0]}`}</b>{project.about}</p><Link className="btn" href={`/crew/${project.id}`}>See the project</Link></div>}
         {!info && (note.error || page.error || note.done) && <p className="im-x" role="status">{note.error || page.error || note.done}</p>}
         {page.loading ? <Loading /> : !group ? <p className="im-0">{page.error ? '' : 'That group doesn’t exist.'}</p>
           : !member ? (

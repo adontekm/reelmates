@@ -59,6 +59,37 @@ Not in this version: private messages, rating people, payments, resumes, file up
 - Whoever runs a group still sees a blocked person in that group, so nobody can block the owner and post unseen. Everyone else stops seeing them.
 - At most five open projects per person. A no is final for that project.
 
+## Version 2: the bigger project form
+
+Status: **approved by Adonte on 2026-12-29 with the changes below, built, and applied to the real site.** Not tried yet with a real phone video or two real people.
+
+**Why:** Adonte tried the first form and found it too basic. Real casting and crew posts describe each role, not just name it.
+
+**Adonte's changes:** script pages open only for people who got a yes, with a short piece of the script on each acting role instead. People send an audition video inside the app, so nobody gives out an email. Age range is for actors; anyone can choose to share their own age. No meals, travel or credit boxes, since people sort that out in the chat.
+
+**The form, in three short steps.** Parts marked * are required.
+
+1. **The project:** title*, what it is* (1,000 characters), type*, genre, time frame* (from and to, a rough one like "Spring 2027", or not set yet), number of shoot days, weekdays, weekends or nights, city*, can be done remotely.
+2. **Who you need*:** one card per role, up to 15.
+   - Every role: how many people, what you're looking for (500), experience, its own pay.
+   - Acting: character name, lead, supporting or background, playing age, gender, skills, a few lines of the script (800, anyone can read them), ask for a video.
+   - Crew: bring your own gear, or gear provided. No age limit, since US rules on job posts generally don't allow one.
+3. **Pay and extras:** paid, unpaid or paid later*, an amount, apply by a date, up to 3 PDFs of 10 MB for the crew.
+
+**The project page** (`/crew/[id]`) shows every detail. The card on Crew stays short and opens it.
+- **I'm in:** pick a role, then a note, a link, your age and a video, all optional except the role.
+- **Videos:** one per person per project, MP4, MOV or WebM, up to 50 MB (the most the free Supabase plan allows, roughly a minute from a phone). Only the sender and the poster can watch. A no, taking it back, or cancelling the project deletes it.
+- The poster watches videos and answers on the page, edits the project, and marks a role filled.
+- **Under 18:** a parent or guardian has to send it, and says so.
+
+**Safety**
+- PDFs and videos are private and open through a link that stops working after an hour.
+- PDFs, videos and notes can be reported. The main account can open one only if it was reported, and it can't be deleted while a report is open.
+- The slur filter covers every new text box. It can't read inside a PDF or a video.
+- New files are refused once they add up to about 700 MB, so they can't use up the plan's 1 GB.
+
+**Still out:** payments, ratings of people, private messages, resume uploads.
+
 ## Later
 
-- Editing a project after it's posted.
+- Recording a video inside the app, which would also keep it small.
